@@ -1,20 +1,12 @@
-<div align="center">
-
-<img src="renderer/assets/cue-icon.png" width="80" alt="Cue app icon" />
-
 # Cue
 
-**A small AI companion for your screen and conversations.**
+Cue is a desktop companion for typed questions, screen context, and live conversations. Open its floating panel to plan a rollout, ask about a piece of code, or turn a discussion into notes. Bring your own AI provider key.
 
-Get help with a question, follow a live discussion, or understand a coding problem without leaving your workspace. Free and open source. Bring your own AI provider key.
+**[Download for Mac](https://cue.dumpydon.workers.dev/install/)** · [Explore the website](https://cue.dumpydon.workers.dev/) · [Run from source](#run-from-source) · [Privacy and screen sharing](#privacy-and-screen-sharing)
 
-[Download for Mac](https://cue.dumpydon.workers.dev/install/) · [Website](https://cue.dumpydon.workers.dev/) · [Watch the launch film](https://cue.dumpydon.workers.dev/#film)
+![Cue’s dark workspace with the chat library open and a sample discussion about piloting a beta with five teams](docs/media/workspace-preview.webp)
 
-[![Cue uses Smart assist and moves the answer window over a sample coding workspace](docs/media/cue-launch-preview.gif)](https://cue.dumpydon.workers.dev/#film)
-
-*A 21-second preview from our launch film. Click to watch the full 38-second video with sound and captions.*
-
-</div>
+*Development UI preview: a fictional project chat in Cue’s neutral dark workspace. The [v0.4.17 Mac download](https://github.com/dumpydon/cue/releases/tag/v0.4.17-preview.1) still has the earlier appearance; the setup and shortcuts below refer to the public build.*
 
 > [!IMPORTANT]
 > Screen-share protection is **best effort, not a guarantee**. Some capture tools can still show Cue, especially on macOS 15.4 and later. Follow the rules of your meeting, school, or assessment, and get any required consent before capturing a conversation.
@@ -34,11 +26,9 @@ Cue sits above your other apps in a movable, see-through panel. It can use three
 
 Answers appear as they are generated. **Fast** favors quick replies; **Smart** uses your more capable model. Choose the provider and model for each in Settings. Listening and chat have separate settings, so your speech provider does not have to be your chat provider.
 
-The clips below are illustrations from the launch film. App screenshots use sample conversations and answers; they contain no personal meeting data.
+**Explore the guide:** [First setup](#first-setup) · [Live conversations](#during-a-live-conversation) · [Meeting modes](#meeting-modes) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
 
-![The launch film shows screen and conversation context, followed by a formatted Python solution](docs/media/cue-conversation-preview.gif)
-
-[Watch the full film](https://cue.dumpydon.workers.dev/#film) · [Open the MP4](site/public/media/cue-launch.mp4) · [Read the captions](site/public/media/cue-launch.vtt)
+Prefer a walkthrough? The [38-second launch film](https://cue.dumpydon.workers.dev/#film) illustrates the workflow rather than the current interface. [Captions](site/public/media/cue-launch.vtt) are also available.
 
 ## Get Cue
 
@@ -120,7 +110,9 @@ They follow actual input levels. Silence makes them settle; a muted, missing, or
 
 The bars show **incoming sound**, not proof that transcription succeeded. If they move but no words appear, check the transcription status, selected speech provider, and credentials. These indicators do not open an extra recording or send extra model requests.
 
-![Cue’s live session header with separate You and Call audio indicators](docs/media/cue-live-audio.png)
+![Cue’s dark transcription view with separate You and Call audio meters and two lines of sample dialogue](docs/media/transcript-preview.webp)
+
+*Development UI preview: generated audio activates the two meters. The sample turns are labeled **You** and **Them** in the transcript.*
 
 ### Ask for a useful response
 
@@ -185,7 +177,9 @@ Use **Copy answer** for readable text or **Copy Markdown** for the original form
 
 Scroll up to read an earlier response without being pulled back to the bottom. **Latest answer** returns to new content. A longer answer can scroll while the composer remains available.
 
-![A sample coding answer with a clear approach, highlighted Python, and copy and wrap controls](docs/media/cue-code-answer.png)
+![Cue in its light development theme showing a JavaScript Set example, plus Wrap and Copy code controls](docs/media/code-preview.webp)
+
+*Development UI preview: a sample answer uses a JavaScript `Set` to keep tags in their original order. The code block and the full answer have separate copy controls.*
 
 ### Move, resize, and hide
 
@@ -253,7 +247,7 @@ Test your actual meeting app and capture mode before relying on protection. Inco
 
 For Zoom, choose **Settings → Share Screen → Advanced → Screen capture mode → Advanced capture with window filtering**, when that option is available. The mode without window filtering can include Cue. macOS limitations still apply.
 
-<img src="docs/zoom-setting.png" width="620" alt="Zoom’s screen capture mode setting with window filtering" />
+[See the Zoom capture-mode example](docs/zoom-setting.png) (the labels depend on your Zoom version).
 
 ## Troubleshooting
 
