@@ -1,7 +1,7 @@
 {
   "version": "0.4.18",
   "status": "developer-preview",
-  "publishedAt": "2026-12-28T18:13:13.999Z",
+  "publishedAt": "2026-12-28T18:16:35Z",
   "minimumMacOS": "14.4",
   "signing": "local-development",
   "repository": "https://github.com/dumpydon/cue",
@@ -12,95 +12,16 @@
       "bytes": 144855078,
       "sha256": "44f97e0f93407e730d68a1a540fe399c92a1531c7eaa46bb5b1b9fe9cfa134c1",
       "url": "/get/mac/arm64",
-      "host": "worker-preview",
-      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-arm64.zip",
-      "parts": [
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-001.bin",
-          "bytes": 20971520,
-          "sha256": "c1e8a0a409513f90724ce312addb7badcc41c129a9ba4c3eda01c235f2695c64"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-002.bin",
-          "bytes": 20971520,
-          "sha256": "1dbc93fd0130edf81d6fc1f869473b4d56782aff320760e8ed3fb00d23a320ea"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-003.bin",
-          "bytes": 20971520,
-          "sha256": "354a3d581b12ebac2be57b2fff3fcdd8b90a2b4051b18b7c77a3f35c13030b7b"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-004.bin",
-          "bytes": 20971520,
-          "sha256": "b14107e1332c316ba1dad018519747f808071a3c24f099e57f8c2efa22a3580f"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-005.bin",
-          "bytes": 20971520,
-          "sha256": "8c047fc200ce15c534f571793d69f907fe3c5e2867eca464b8e72af3bb6efe69"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-006.bin",
-          "bytes": 20971520,
-          "sha256": "cce87af3580cf81515c2a065554b851855349985711ff1acba622283b4b728d6"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/arm64/part-007.bin",
-          "bytes": 19025958,
-          "sha256": "07b8b711ad294784f787caf1c9fa96b039d70f917376371f058bd9d3cc022fbd"
-        }
-      ]
+      "host": "github",
+      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-arm64.zip"
     },
     "x64": {
       "filename": "cue-0.4.18-preview-mac-x64.zip",
       "bytes": 151579594,
       "sha256": "e1e72046f1372cf7fd8b43ca47e32ffc517546a9b0464bee8a5b0bb610ed3e16",
       "url": "/get/mac/x64",
-      "host": "worker-preview",
-      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-x64.zip",
-      "parts": [
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-001.bin",
-          "bytes": 20971520,
-          "sha256": "adec63c936ae0af76dbb2dba76edb2e89e9288d3c297b49eafb471c5fc1e5a16"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-002.bin",
-          "bytes": 20971520,
-          "sha256": "acbff9cbc345c7203306f461dd6ea7ab4d1bb1a5da5e07ef7dc9991d44897086"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-003.bin",
-          "bytes": 20971520,
-          "sha256": "a429c12ae9f5a7e36e06b8cfc52c72c3b287e3f2288bbd0df0d3f090cda40da2"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-004.bin",
-          "bytes": 20971520,
-          "sha256": "c2e8f2ad79bf177fee9341f81af3e8e6b6792d092332296d8b2d974e3dc43cef"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-005.bin",
-          "bytes": 20971520,
-          "sha256": "1aca3d3315be56c9b847fbfc7b66c9a6daf64ea3d34b2da9e4217777a78aa61a"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-006.bin",
-          "bytes": 20971520,
-          "sha256": "526307b2ab1a434725eb0f513d5147eb5716ffda69c672f1aade1487f7ad568a"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-007.bin",
-          "bytes": 20971520,
-          "sha256": "2913070f13dbce6eaa02644d407cc4cd82e00a9011f2b220789f3802d516bc9d"
-        },
-        {
-          "path": "/downloads/parts/0.4.18/x64/part-008.bin",
-          "bytes": 4778954,
-          "sha256": "3e9424f532e6271f926024dfab7b49e758f7e5343044e9156e8e8ed7133aced3"
-        }
-      ]
+      "host": "github",
+      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-x64.zip"
     }
   },
   "notarized": false,
