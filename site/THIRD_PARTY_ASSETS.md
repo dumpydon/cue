@@ -6,6 +6,23 @@ The product marks identify the third-party tools named in the compatibility row.
 - `zoom.svg`: [gilbarbara/logos](https://github.com/gilbarbara/logos/blob/main/logos/zoom-icon.svg).
 - `webex.svg`: [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/webex.svg), [CC0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md). The path is unchanged; a cyan fill is set for the dark page.
 
+## AI provider marks
+
+The provider card uses the named services' marks for identification. Trademarks belong to their respective owners. SVG geometry and brand colors are retained.
+
+- `public/assets/providers/openai.svg` is the white OpenAI Blossom from [SVGL](https://github.com/pheralb/svgl/blob/main/static/library/openai_dark.svg), under the MIT notice below. [OpenAI brand guidelines](https://openai.com/brand/).
+- `public/assets/providers/anthropic.svg` is the Ivory Anthropic symbol, extracted unchanged from the [official Anthropic press kit](https://www.anthropic.com/press-kit), `Anthropic logos/2 Anthropic symbol/SVG/Anthropic symbol - Ivory.svg`.
+- `public/assets/providers/gemini.svg` is the Google Gemini symbol from [SVGL](https://github.com/pheralb/svgl/blob/main/static/library/gemini.svg), under the MIT notice below.
+- `public/assets/providers/custom-endpoint.svg` is Lucide's plug icon from the existing `lucide-static` dependency, displayed in the card's neutral icon color. Its ISC notice follows.
+
+### Lucide ISC notice
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013–2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 ## Launch film logo
 
 - `film-src/assets/leetcode.png`: LeetCode's [original reversed logo](https://leetcode.com/static/images/LeetCode_logo_rvs.png), used in the illustrated browser tab and LeetCode page header. Only transparent padding is cropped before resizing. The mark remains the property of LeetCode.

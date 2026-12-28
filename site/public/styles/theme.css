@@ -1,4 +1,4 @@
-/* Local black-and-blue design preview. Geist and the blue family match the reference. */
+/* Cue's public website uses blue accents and dark, neutral product surfaces. */
 @font-face{font-family:Geist;src:url('/assets/fonts/geist-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
 :root{--font-site:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--bg:#05070b;--panel:#0c121b;--card:#111924;--raised:#1a2637;--active:#1a2637;--track:#26364d;--card2:var(--raised);--well:var(--panel);--line:#28384d;--tx:#f4f7fc;--tx2:#a4afbf;--mut:#7f8c9e;--acc:#4d96ff;--accd:#3152f4;--blue:#3080ff;--blue-soft:#bdd8ff;--macos-share-indicator:#7952d8}
 body{font-family:var(--font-site)}
@@ -44,7 +44,158 @@ body{font-family:var(--font-site)}
 .chapters button[aria-current="step"]{background:#3080ff1a;border-color:#3080ff38;color:#b4d2ff}
 @media(max-width:700px){.eyebrow{font-size:14px}.block h2,.spine h2,.center h2,.stories-head h2{font-size:clamp(29px,6vw,42px)}.hero-experience .compatible-tools small{font-size:11px}}
 
-/* Product previews retain Cue's real purple application palette. */
-.cue-floating-app,.native-panel,.share-cue{--panel:#121315;--track:#2a2b2d;--card:#17181a;--raised:#2a2b2d;--active:#2a2b2d;--line:#333336;--acc:#b8a5ff;--accd:#8b65d6;--tx:#f3f4f6;--tx2:#a09ca8;--mut:#85818e;color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+/* Give provider marks equal space while preserving their original proportions. */
+.provider-panel .provider-choice { gap: 12px; }
+.provider-panel .provider-logo {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffff10;
+  border-radius: 10px;
+  background: #ffffff05;
+}
+.provider-logo img { display: block; flex-shrink: 0; max-width: 100%; height: auto; object-fit: contain; }
+.provider-panel .provider-name { min-width: 0; color: var(--tx); }
+.provider-choice > span:last-child { white-space: nowrap; }
+@media (max-width: 400px) {
+  .provider-panel .provider-choice { padding-inline: 16px; gap: 10px; }
+}
+
+/* HTML product illustrations share the website's blue-gray palette. */
+.cue-floating-app, .native-panel, .share-cue {
+  --panel: #0d1521;
+  --track: #25344a;
+  --card: #121d2c;
+  --raised: #1a2b42;
+  --active: #1a2b42;
+  --line: #a3bfe328;
+  --acc: #79b2ff;
+  --accd: #3080ff;
+  --tx: #eef4fc;
+  --tx2: #b1bfd1;
+  --mut: #91a2b9;
+  color: var(--tx);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+.native-panel {
+  border-color: var(--line);
+  background: linear-gradient(145deg, #131f30, #0b121d 78%);
+  box-shadow: 0 24px 64px #0004, inset 0 1px 0 #dceaff09;
+}
+.native-panel .panel-heading { color: var(--tx); background: #ffffff02; border-color: var(--line); }
+.native-panel .panel-heading > span { color: var(--mut); }
+.native-panel :is(.transcript-turn, .provider-choice) { border-color: var(--line); }
+.native-panel :is(.transcript-turn p, .context-copy h3) { color: var(--tx); }
+.native-panel .turn-heading { color: var(--tx2); }
+.native-panel .turn-heading time { color: var(--mut); }
+.native-panel .speaker-avatar { background: #79b2ff12; border-color: #79b2ff24; color: #b7d7ff; }
+.native-panel .transcript-turn:nth-child(3) .speaker-avatar { background: #ffffff08; border-color: var(--line); color: var(--tx2); }
+.native-panel .panel-bottom { border-color: var(--line); color: var(--tx2); }
+.native-panel .mode-picker button { background: #ffffff04; border-color: var(--line); color: var(--tx2); }
+.native-panel .mode-picker button:hover { background: #79b2ff0c; color: var(--tx); }
+.native-panel .mode-picker button[aria-pressed="true"] { background: #3080ff20; border-color: #79b2ff66; color: #bddaff; }
+.native-panel .context-copy > span { color: #91bfff; }
+.native-panel .context-copy p { color: var(--tx2); }
+.native-panel .reference-file { background: #ffffff03; border-color: var(--line); color: var(--tx); }
+.native-panel .reference-file span:last-child { color: var(--mut); }
+.provider-panel .provider-choice > span:last-child { color: var(--mut); }
+.provider-panel .provider-logo { background: #ffffff05; border-color: var(--line); }
+.code-panel pre { color: var(--tx); background: #070e18; }
+:is(.native-panel, .cue-floating-app) .kw { color: #88b7ff; }
+:is(.native-panel, .cue-floating-app) .fn { color: #94d4e4; }
+:is(.native-panel, .cue-floating-app) .num { color: #edca90; }
+:is(.native-panel, .cue-floating-app) .str { color: #c1dba3; }
+:is(.native-panel, .cue-floating-app) .cm { color: #96a7be; }
+
+.cue-floating-app .cue-toolbar { border-color: var(--line); background: #101a2be8; color: var(--tx); }
+.cue-floating-app .cue-toolbar .toolbar-sep { background: var(--line); }
+.desktop-stage #demo-incognito { color: var(--tx); }
+.desktop-stage #demo-incognito:focus-visible, .desktop-stage .cue-window:focus-visible { outline-color: var(--acc); }
+.cue-floating-app .cue-window { border-color: #9fbef340; background: #101a29f0; outline-color: #8aa3c4; }
+.cue-floating-app .desktop-cue-scroll { scrollbar-color: #9cb8dd66 transparent; }
+.cue-floating-app .cue-question { background: #2864b7; color: #ffffff; }
+.cue-floating-app .cue-answer { color: var(--tx); }
+.cue-floating-app .cue-answer pre { background: #070e18; }
+.cue-floating-app .cue-mode { color: var(--tx2); border-color: var(--line); background: #ffffff05; }
+.cue-floating-app .cue-transcript { color: var(--tx2); border-color: #79b2ff2e; background: #79b2ff08; }
+.cue-floating-app .cue-actions { color: var(--tx2); }
+.cue-floating-app .cue-actions strong { color: #a4cbff; }
+.cue-floating-app .cue-composer { background: #ffffff04; border-color: var(--line); color: var(--mut); }
+.privacy-demo { border-color: #a3bfe328; background: #0b121d; }
+.compare-labels { color: #a4b5cc; border-color: #a3bfe328; }
+.comparison-desktop { background: #101a29; }
+.editor-heading { color: #a4b5cc; }
+.comparison-local .share-cue { background: #111e30e8; border-color: var(--line); color: var(--tx); outline-color: #8aa3c4; }
+.share-cue > div { color: var(--tx); }
+.share-cue p { color: var(--tx2); }
 .ready-panel,.ready-message,.settings-window,.system-dialog,.finder-window,.mac-menu,.desktop-menu-bar{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
 .player button:focus-visible,.player input:focus-visible,.standalone-footer a:focus-visible{outline-color:var(--acc)}
+
+/* Fixed radii for freestanding cards; nested menu items follow their inset. */
+:root { --cue-card-radius: 24px; --cue-menu-radius: 17px; --cue-control-radius: 9px; }
+.native-panel { border-radius: var(--cue-card-radius); }
+.story-card, .faq details, .release-card { border-radius: 18px; }
+.mode-picker button, .reference-file, .provider-panel .provider-logo { border-radius: var(--cue-control-radius); }
+.dlmenu { border-radius: var(--cue-menu-radius); }
+.dlmenu a { border-radius: calc(var(--cue-menu-radius) - 6px - 1px); }
+@media (max-width: 700px) {
+  .navmenu { border-radius: var(--cue-menu-radius); }
+  .navmenu a { border-radius: calc(var(--cue-menu-radius) - 8px - 1px); }
+}
+@supports (corner-shape: superellipse(1.6)) {
+  :is(.native-panel, .story-card, .faq details, .release-card, .cue-member,
+      .dlmenu, .dlmenu a, .mode-picker button, .reference-file, .provider-logo) {
+    corner-shape: superellipse(1.6);
+  }
+}
+@supports not (corner-shape: superellipse(1.6)) {
+  @supports (-webkit-mask-box-image: url("/assets/continuous-surface.svg") 20 fill / 24px) {
+    .native-panel {
+      border-radius: 0; border-color: transparent;
+      -webkit-mask-box-image: url("/assets/continuous-surface.svg") 20 fill / var(--cue-card-radius);
+    }
+    .native-panel::after {
+      content: ""; position: absolute; inset: -1px; pointer-events: none;
+      background: var(--line);
+      -webkit-mask-box-image: url("/assets/continuous-edge.svg") 20 fill / var(--cue-card-radius);
+    }
+  }
+}
+
+/* The file stays with the question that used it. */
+.attachment-example .example-thread {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(16px, 4vw, 24px);
+  color: var(--tx);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.example-thread p { margin: 0; }
+.example-thread .example-question {
+  align-self: flex-end;
+  max-width: 92%;
+  padding: 8px 13px;
+  border-radius: 16px;
+  background: #245aa1;
+  color: white;
+}
+.example-thread .example-file {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 11px;
+  margin-bottom: -7px;
+  padding: 10px 15px;
+  border-radius: 14px;
+  background: #79b2ff0b;
+  border: 1px solid var(--line);
+}
+.example-file svg { color: var(--acc); }
+.example-file span { display: block; font-size: 12px; color: var(--tx2); }
+.ctanote .release-link { color: var(--blue-soft); text-underline-offset: 3px; }
+.ctanote .release-link:hover { text-decoration: underline; }

@@ -1,38 +1,39 @@
 {
-  "version": "0.4.17",
+  "version": "0.4.18",
   "status": "developer-preview",
-  "publishedAt": "2026-10-31T03:11:26.153Z",
+  "publishedAt": "2026-12-28T18:11:29.272Z",
   "minimumMacOS": "14.4",
   "signing": "local-development",
   "repository": "https://github.com/dumpydon/cue",
-  "releaseNotes": "https://github.com/dumpydon/cue/releases/tag/v0.4.17-preview.1",
+  "releaseNotes": "https://github.com/dumpydon/cue/releases/tag/v0.4.18-preview.1",
   "assets": {
     "arm64": {
-      "filename": "cue-0.4.17-preview-mac-arm64.zip",
-      "bytes": 141995555,
-      "sha256": "52446db27dc08fae74304f1a66e830c01b524f096d68601522b12524829fca2f",
+      "filename": "cue-0.4.18-preview-mac-arm64.zip",
+      "bytes": 144855078,
+      "sha256": "44f97e0f93407e730d68a1a540fe399c92a1531c7eaa46bb5b1b9fe9cfa134c1",
       "url": "/get/mac/arm64",
       "host": "github",
-      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.17-preview.1/cue-0.4.17-preview-mac-arm64.zip"
+      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-arm64.zip"
     },
     "x64": {
-      "filename": "cue-0.4.17-preview-mac-x64.zip",
-      "bytes": 148720075,
-      "sha256": "cadec7075f9adae849375c7c6fc56c133cd1cb7d764c87c61e7e2a4f0eb88240",
+      "filename": "cue-0.4.18-preview-mac-x64.zip",
+      "bytes": 151579594,
+      "sha256": "e1e72046f1372cf7fd8b43ca47e32ffc517546a9b0464bee8a5b0bb610ed3e16",
       "url": "/get/mac/x64",
       "host": "github",
-      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.17-preview.1/cue-0.4.17-preview-mac-x64.zip"
+      "releaseUrl": "https://github.com/dumpydon/cue/releases/download/v0.4.18-preview.1/cue-0.4.18-preview-mac-x64.zip"
     }
   },
   "notarized": false,
   "appleDeveloperId": false,
-  "sourceCommit": "7524af0d1ff4241bf5495ba5b87f71abb75d280f",
+  "sourceCommit": "2eb536e6252f065652c5435106b363dbeacac0cb",
   "highlights": [
-    "Collapsible, searchable chat sidebar with Chats, Recordings, Trash, pinning, rename, and recoverable deletion; existing History and New chat controls remain available.",
-    "Sent messages show Copy and Edit controls on hover or keyboard focus, with Show more chevrons, exact code spacing, text selection, and draft-preserving edit/resend.",
-    "Optional saved-chat context uses compact recent and relevant history with isolated preferences and no extra memory-generation API calls; added context stays bounded.",
-    "Stop controls, request deadlines, bounded audio buffering, safer screen capture, and renderer recovery preserve partial answers and allow the next query.",
-    "Meeting-mode instructions support up to 64,000 characters, and a desktop toggle chooses this desktop or all desktops.",
-    "Clean Apple silicon and Intel builds include the matching local Whisper runtime; model files download separately."
+    "Attach images and PDFs up to 15 MB each. Preview an image, remove it, or select just the PDF pages you need.",
+    "Press Enter to send a question and attached files. Option + Shift + Enter takes a fresh screenshot with Smart assist. Command + Enter adds a new line. Shift + Enter runs What should I say? in Cue.",
+    "Choose Economy, Balanced, or High detail in Settings → Attachments. The setting applies to screenshots, attached images, and visual PDF pages.",
+    "Reopen and copy the image behind an answer, inspect it at actual size, or review the transcript excerpt that Cue used.",
+    "Choose from six themes, adjust text size, and jump between answers. Cue remembers your place as you switch chats.",
+    "On Mac, the ghost button toggles Uncanny Presence. Choose Type in Cue to start typing, or turn the feature off for standard one-click editing.",
+    "See short, dismissible notices for connection failures, invalid keys, and credit problems reported by your provider."
   ]
 }

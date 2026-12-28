@@ -28,7 +28,14 @@ app.whenReady().then(async()=>{
       const metrics=await js("({width:innerWidth,scroll:document.documentElement.scrollWidth})");
       assert.ok(metrics.scroll<=metrics.width, 'no page horizontal overflow: '+JSON.stringify(metrics));
     };
+    const attachments=async name=>{
+      await js("document.querySelector('#attachments').scrollIntoView({block:'center',behavior:'instant'})");
+      await overflow();
+      assert.ok(await js(`[...document.querySelectorAll('#attachments .example-thread > *')].every(node=>node.scrollWidth <= node.clientWidth + 1)`), 'example fits the chat column');
+      await screenshot(name+'-attachments');
+    };
     await overflow();await screenshot('desktop-hero');
+    await attachments('desktop');
     await js("document.querySelector('[data-scene=code]').click()");await until(()=>js("document.querySelector('#demo-mode-label').textContent==='Coding'"),'code example');
     await js("document.querySelector('#experience').scrollIntoView({block:'start',behavior:'instant'})");await screenshot('desktop-demo-code');
     await js("document.querySelector('[data-mode=design]').click()");assert.equal(await js("document.querySelector('#context-mode-title').textContent"),'System design');
@@ -39,6 +46,7 @@ app.whenReady().then(async()=>{
     await until(()=>js("document.querySelector('.video-modal video').currentTime>0.2"),'new MP4 playback');await js("document.querySelector('.video-modal video').pause()");assert.equal(await js("document.querySelector('.video-modal video').muted"),true);await screenshot('desktop-film');await js("document.querySelector('.modal-close').click()");
     for(const width of [390,768]){
       win.setContentSize(width,844);await wait(180);await js("window.scrollTo({top:0,behavior:'instant'})");assert.equal(await js('scrollY'),0);await overflow();await screenshot(width===390?'mobile-hero':'tablet-hero');
+      await attachments(width===390?'mobile':'tablet');
       await js("document.querySelector('#privacy').scrollIntoView({block:'start',behavior:'instant'})");await overflow();await screenshot(width===390?'mobile-privacy':'tablet-privacy');
       await js("document.querySelector('.hero [data-download]').click()");await screenshot(width===390?'mobile-download':'tablet-download');await js("document.querySelector('.hero [data-download]').click()");
     }

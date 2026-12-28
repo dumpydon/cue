@@ -107,7 +107,7 @@ fetch('/release.json', { cache: 'no-cache' }).then(response => response.ok ? res
   all('[data-version]').forEach(element => { element.textContent = release.version; });
   for (const arch of ['arm64', 'x64']) {
     const asset = release.assets?.[arch];
-    all('[data-release-size="' + arch + '"]').forEach(element => { element.textContent = asset ? Math.ceil(asset.bytes / 1048576) + ' MB' : 'Preparing'; });
+    all('[data-release-size="' + arch + '"]').forEach(element => { element.textContent = asset ? Math.ceil(asset.bytes / 1_000_000) + ' MB' : 'Preparing'; });
     all('[data-release-arch="' + arch + '"]').forEach(link => {
       if (asset?.url === '/get/mac/' + arch) { link.href = asset.url; link.removeAttribute('aria-disabled'); }
       else { link.href = '/install/'; link.setAttribute('aria-disabled', 'true'); }

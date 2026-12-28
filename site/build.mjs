@@ -18,7 +18,7 @@ async function renderPages(directory, snippets, release, mediaVersions, assetRev
     if (html.includes('<!-- RELEASE_DOWNLOADS -->')) {
       const cards = Object.entries(release.assets || {}).map(([arch, asset]) => {
         if (!['arm64','x64'].includes(arch) || asset.url !== '/get/mac/' + arch || !/^[a-f0-9]{64}$/.test(asset.sha256)) throw Error('Invalid public download metadata');
-        return `<div class="release-card"><h3>${arch === 'arm64' ? 'Apple silicon' : 'Intel Mac'}</h3><p>Cue ${escapeHTML(release.version)} · ${Math.ceil(asset.bytes / 1048576)} MB ZIP</p><a class="btn" href="${asset.url}">Download for ${arch === 'arm64' ? 'Apple silicon' : 'Intel'}</a><code class="checksum">SHA-256<br>${asset.sha256}</code></div>`;
+        return `<div class="release-card" data-mac="${arch}"><h3>${arch === 'arm64' ? 'Apple silicon' : 'Intel Mac'}</h3><p>Cue ${escapeHTML(release.version)} · ${Math.ceil(asset.bytes / 1_000_000)} MB ZIP</p><a class="btn" href="${asset.url}">Download for ${arch === 'arm64' ? 'Apple silicon' : 'Intel'}</a><code class="checksum">SHA-256<br>${asset.sha256}</code></div>`;
       });
       html = html.replace('<!-- RELEASE_DOWNLOADS -->', `<div class="release-cards">${cards.join('')}</div>`);
     }
@@ -80,9 +80,14 @@ export async function build({ sourceCheck = false } = {}) {
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
   await cp(path.join(here, 'public'), output, { recursive: true });
+  for (const name of ['continuous-surface.svg', 'continuous-edge.svg']) {
+    await cp(path.resolve(here, '../renderer/assets', name), path.join(output, 'assets', name));
+  }
   const assetRevision = await versionAssets(output);
   const snippets = {};
-  for (const [name, file] of Object.entries({ SITE_NAV: 'nav', SITE_FOOTER: 'footer', DOWNLOAD_MENU: 'download-menu', FILM_PLAYER: 'film-player', DESKTOP_DEMO: 'desktop-demo', PRICING: 'pricing' })) snippets[name] = await readFile(path.join(here, 'components', file + '.html'), 'utf8');
+  for (const [name, file] of Object.entries({ SITE_NAV: 'nav', SITE_FOOTER: 'footer', DOWNLOAD_MENU: 'download-menu', FILM_PLAYER: 'film-player', DESKTOP_DEMO: 'desktop-demo', ATTACHMENTS: 'attachments', PRICING: 'pricing' })) snippets[name] = await readFile(path.join(here, 'components', file + '.html'), 'utf8');
+  snippets.CUE_VERSION = escapeHTML(release.version);
+  snippets.RELEASE_HIGHLIGHTS = (release.highlights || []).map(item => `<li>${escapeHTML(item)}</li>`).join('');
   const license = await readFile(path.resolve(here, '../LICENSE'), 'utf8');
   snippets.CUE_LICENSE = escapeHTML(license);
   await writeFile(path.join(output, 'license.txt'), license);

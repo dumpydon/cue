@@ -37,3 +37,35 @@ test('every ready release declares exact integrity and signing metadata',async()
     if(asset.host==='worker-preview'){assert.ok(asset.parts.length);assert.equal(asset.parts.reduce((n,p)=>n+p.bytes,0),asset.bytes);for(const part of asset.parts){assert.ok(part.bytes>0&&part.bytes<=25*1024*1024);assert.match(part.sha256,/^[a-f0-9]{64}$/);}}
   }
 });
+
+test('the Mac menus, install guide and changelog match the packaged release without JavaScript', async () => {
+  const root = path.resolve(site, '../dist/site');
+  const read = name => fs.readFile(path.join(root, name), 'utf8');
+  const manifest = JSON.parse(await read('release.json'));
+  const pkg = JSON.parse(await fs.readFile(path.resolve(site, '../package.json'), 'utf8'));
+  assert.equal(pkg.version, manifest.version);
+  const [home, install, changes] = await Promise.all(['index.html', 'install/index.html', 'changelog/index.html'].map(read));
+  for (const page of [home, install, changes]) {
+    assert.ok(page.includes(manifest.version));
+    assert.doesNotMatch(page, /<!-- (?:CUE_VERSION|ATTACHMENTS|RELEASE_[A-Z]+) -->/);
+    assert.ok(page.includes(`href="${manifest.repository}/releases"`));
+    assert.ok(page.includes(`href="${manifest.repository}"`));
+  }
+  assert.ok(home.includes('id="attachments"'));
+  assert.ok(install.includes(`href="${manifest.repository}/archive/refs/heads/main.zip"`));
+  assert.ok(changes.includes(manifest.highlights[0]));
+  const tag = 'v' + manifest.version + '-preview.1';
+  assert.equal(manifest.releaseNotes, manifest.repository + '/releases/tag/' + tag);
+  const menus = [...home.matchAll(/<div class="dlmenu"[^>]*>(.*?)<\/div>/gs)];
+  assert.ok(menus.length >= 2);
+  for (const arch of ['arm64', 'x64']) {
+    const asset = manifest.assets[arch];
+    assert.equal(asset.filename, `cue-${pkg.version}-preview-mac-${arch}.zip`);
+    assert.equal(asset.releaseUrl, `${manifest.repository}/releases/download/${tag}/${asset.filename}`);
+    for (const menu of menus) assert.ok(menu[1].includes(`href="${asset.url}" data-release-arch="${arch}"`));
+    const card = install.split(`data-mac="${arch}">`)[1].split('</div>')[0];
+    assert.ok(card.includes(`href="${asset.url}"`));
+    assert.ok(card.includes(`${Math.ceil(asset.bytes / 1_000_000)} MB ZIP`));
+    assert.ok(card.includes(asset.sha256));
+  }
+});
