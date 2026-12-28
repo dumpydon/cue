@@ -20,6 +20,11 @@ globalShortcut.register = (key, callback) => { assert.ok(!owned.has(key), 'no du
 globalShortcut.unregister = key => { owned.delete(key); };
 globalShortcut.unregisterAll = () => { owned.clear(); };
 let menu, main;
+let activationPolicy;
+if (process.platform === 'darwin') {
+  const setPolicy = app.setActivationPolicy.bind(app);
+  app.setActivationPolicy = value => { activationPolicy = value; setPolicy(value); };
+}
 const trayModule = require('../src/tray'), createTray = trayModule.createTrayController;
 trayModule.createTrayController = options => createTray({ ...options, Menu: { buildFromTemplate(template) { menu = options.Menu.buildFromTemplate(template); return menu; } } });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -86,9 +91,17 @@ app.on('browser-window-created', (_event, win) => {
       await until(released, 'native permission review pauses keys');
       const review = BrowserWindow.getAllWindows().find(window => window !== main);
       assert.ok(review);
+      if (process.platform === 'darwin') {
+        assert.equal(activationPolicy, 'accessory');
+        review.minimize();
+        assert.equal(activationPolicy, 'prohibited', 'minimized permission panel releases activation');
+        review.restore();
+        assert.equal(activationPolicy, 'accessory');
+      }
       ipcMain.emit('window:shortcut-context', { sender: review.webContents }, { expanded: true, blocked: false });
       assert.ok(released(), 'permission review cannot reactivate shortcut bindings');
       review.close(); await until(active, 'closing native permission review resumes keys');
+      if (process.platform === 'darwin') assert.equal(activationPolicy, 'prohibited');
       ipcMain.emit('window:shortcut-context', { sender: win.webContents }, { expanded: 'no', blocked: 'yes' });
       assert.ok(active(), 'malformed shortcut IPC cannot alter registrations');
       ipcMain.emit('window:shortcut-context', { sender: {} }, { expanded: false, blocked: true });

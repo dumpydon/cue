@@ -689,3 +689,23 @@ test('geminiGenerationConfig: smart tier keeps the model default reasoning with 
   assert.equal(cfg.thinkingConfig, undefined);
   assert.ok(cfg.maxOutputTokens >= 1400 + 4096);
 });
+
+test('provider notices distinguish credentials, balance, quota, throttling and connection failures', () => {
+  const { providerNotice } = require('../src/llm');
+  const examples = [
+    [{status: 401}, 'invalidKey'],
+    [{status: 400, message: 'API key not valid'}, 'invalidKey'],
+    [{status: 403}, 'access'],
+    [{status: 402, error: {type: 'model_requires_claim'}}, 'access'],
+    [{status: 402, error: {type: 'insufficient_credit', available_micros: 3000}}, 'lowBalance'],
+    [{status: 402, error: {type: 'insufficient_credit', available_micros: 0}}, 'balance'],
+    [{status: 402}, 'billing'],
+    [{status: 400, message: 'Your credit balance is too low'}, 'balance'],
+    [{status: 429, code: 'insufficient_quota'}, 'quota'],
+    [{status: 429}, 'rate'],
+    [{status: 404}, 'endpoint'],
+    [{status: 503}, 'unavailable'],
+    [new Error('fetch failed'), 'connection']
+  ];
+  for (const [error, expected] of examples) assert.equal(providerNotice(error), expected);
+});

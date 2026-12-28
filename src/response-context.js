@@ -29,20 +29,32 @@ function clipEvidence(text, limit) {
   return marker + text.slice(-(Math.max(0, limit - marker.length)));
 }
 
-function formatTranscript(turns, limit = 16, maxChars = 12000) {
+function selectTranscript(turns, limit = 16, maxChars = 12000) {
   const source = validTurns(turns);
   const recent = limit ? source.slice(-limit) : source;
   const selected = [];
   let remaining = maxChars;
   for (let index = recent.length - 1; index >= 0 && remaining > 100; index--) {
     const turn = recent[index];
-    const label = (turn.channel === 'them' ? 'Them' : 'You') + (turn.partial ? ' (still speaking; provisional)' : '') + ': ';
+    const label = speakerLabel(turn) + ': ';
     const body = clipEvidence(turn.text.trim(), Math.min(6000, remaining - label.length - 1));
-    selected.unshift(label + body);
+    selected.unshift({ channel: turn.channel, text: body, partial: !!turn.partial });
     remaining -= label.length + body.length + 1;
   }
-  const omitted = source.length > selected.length;
-  return (omitted ? '[Earlier conversation omitted; this is the most recent context.]\n' : '') + selected.join('\n');
+  return { omitted: source.length > selected.length, turns: selected };
+}
+
+function speakerLabel(turn) {
+  return (turn.channel === 'them' ? 'Them' : 'You') + (turn.partial ? ' (still speaking; provisional)' : '');
+}
+
+function formatSelectedTranscript({ turns, omitted }) {
+  return (omitted ? '[Earlier conversation omitted; this is the most recent context.]\n' : '') +
+    turns.map(turn => speakerLabel(turn) + ': ' + turn.text).join('\n');
+}
+
+function formatTranscript(turns, limit, maxChars) {
+  return formatSelectedTranscript(selectTranscript(turns, limit, maxChars));
 }
 
 function responseTokenBudget(mode, smart) {
@@ -54,4 +66,4 @@ function responseTokenBudget(mode, smart) {
   return (budgets[mode] || budgets.ask)[smart ? 1 : 0];
 }
 
-module.exports = { validTurns, questionTranscript, formatTranscript, responseTokenBudget };
+module.exports = { validTurns, questionTranscript, selectTranscript, formatSelectedTranscript, formatTranscript, responseTokenBudget };

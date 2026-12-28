@@ -1,0 +1,171 @@
+/* Cue Original uses the base stylesheets. The selected theme overrides them here. */
+:root {
+  --theme-menu-bg: #29282c; --theme-menu-text: #e7e5e9;
+  --rail-idle: #a69aaa66; --rail-current: #f6f1fa;
+}
+:root:is([data-cue-theme="codex-dark"], [data-cue-theme="codex-gray"], [data-cue-theme^="codex-very-light-gray"]) {
+  color-scheme: dark;
+  --bg: #1d1e1e; --panel-bg: #181818;
+  --tx-1: #ffffff; --tx-2: #cdcdcd; --tx-mut: #969696; --ic: #cdcdcd;
+  --accent: #873e60; --accent-hi: #a54e77; --theme-link: #f8a6c8;
+  --bd-hair: #ffffff1f; --bd-strong: #ffffff33; --fill-1: #ffffff0a; --fill-2: #ffffff12;
+  --theme-sidebar: #1d1e1e; --theme-elevated: #292929; --theme-control: #242424;
+  --theme-selected: #2f3030; --theme-hover: #ffffff0d; --theme-field: #202020;
+  --theme-user: #873e60; --theme-user-text: #fef8fb; --theme-on-accent: #ffffff;
+  --theme-danger: #ff8583; --theme-warning: #f9dc78;
+  --theme-menu-bg: #292929; --theme-menu-text: #ffffff;
+  --theme-code: #202020; --theme-code-head: #292929; --theme-code-text: #ededed;
+  --syntax-keyword: #b897f4; --syntax-name: #f8a6c8; --syntax-string: #83d197;
+  --syntax-number: #f1a275; --syntax-variable: #99ceff; --syntax-comment: #999999;
+  --rail-idle: #464646; --rail-current: #ffffff;
+  --incognito-dots: #525252;
+}
+:root[data-cue-theme="codex-gray"] {
+  --bg: #333333; --panel-bg: #2d2d2d;
+  --theme-sidebar: #333333; --theme-elevated: #3a3a3a; --theme-control: #363636;
+  --theme-selected: #414141; --theme-hover: #ffffff10; --theme-field: #303030;
+  --theme-menu-bg: #383838; --theme-code: #292929; --theme-code-head: #333333;
+  --tx-mut: #aaaaaa; --rail-idle: #6c6c6c; --incognito-dots: #787878;
+}
+:root[data-cue-theme^="codex-very-light-gray"] {
+  /* The two reference swatches, converted from Display P3 to sRGB. */
+  --bg: #282828; --panel-bg: #363636;
+  --theme-sidebar: var(--bg); --theme-menu-bg: var(--bg);
+  --theme-elevated: #414141; --theme-control: #404040; --theme-selected: #454545; --theme-field: #303030;
+  --tx-mut: #b3b3b3;
+  --accent: #555555; --accent-hi: #636363; --theme-link: #e8e8e8;
+  --theme-code: var(--bg); --theme-code-head: #303030; --syntax-name: #e4e4e4;
+  --theme-selection: #ffffff35; --rail-idle: #888888; --incognito-dots: #858585;
+}
+:root[data-cue-theme="codex-very-light-gray"] {
+  --theme-user: var(--bg); --theme-user-text: #fafafa;
+}
+:root[data-cue-theme="codex-light"] {
+  color-scheme: light;
+  --bg: #f7f7f8; --panel-bg: #ffffff;
+  --tx-1: #1a1c1f; --tx-2: #5d5d5d; --tx-mut: #707070; --ic: #5d5d5d;
+  --accent: #873e60; --accent-hi: #743350; --theme-link: #ab4f7a;
+  --bd-hair: #1a1c1f1a; --bd-strong: #1a1c1f33; --fill-1: #1a1c1f06; --fill-2: #1a1c1f0d;
+  --theme-sidebar: #f7f7f8; --theme-elevated: #ffffff; --theme-control: #f7f7f7;
+  --theme-selected: #eaeaec; --theme-hover: #1a1c1f08; --theme-field: #ffffff;
+  --theme-user: #fdedf4; --theme-user-text: #462132; --theme-on-accent: #ffffff;
+  --theme-danger: #ba2623; --theme-warning: #95611f;
+  --theme-menu-bg: #ffffff; --theme-menu-text: #1a1c1f;
+  --theme-code: #f8f8f8; --theme-code-head: #efefef; --theme-code-text: #1a1c1f;
+  --syntax-keyword: #643cae; --syntax-name: #ab4f7a; --syntax-string: #3a843f;
+  --syntax-number: #ac4f23; --syntax-variable: #1f4e94; --syntax-comment: #707070;
+  --rail-idle: #c7c7c7; --rail-current: #373737;
+  --incognito-dots: #929292;
+}
+.tb-theme { width: 28px; height: 28px; padding: 0; border-radius: 8px; }
+.theme-glyph { display: block; width: 20px; height: 20px; background: currentColor; opacity: 1; mask: url('assets/theme-appearance.png') center / 125% no-repeat; -webkit-mask: url('assets/theme-appearance.png') center / 125% no-repeat; mask-mode: luminance; -webkit-mask-source-type: luminance; filter: drop-shadow(.3px 0 0 currentColor) drop-shadow(-.3px 0 0 currentColor) drop-shadow(0 .3px 0 currentColor) drop-shadow(0 -.3px 0 currentColor); }
+#toolbar .tb-theme:hover, #toolbar .tb-theme[aria-expanded="true"] { background: #ffffff16; }
+#toolbar .tb-theme:focus-visible { outline: 2px solid #7fb0f9; outline-offset: 2px; }
+.theme-menu { position: fixed; inset: auto; margin: 0; width: 242px; max-width: calc(var(--main-w) - 16px); padding: 6px; background: var(--theme-menu-bg); color: var(--theme-menu-text); border: 1px solid var(--bd-strong); border-radius: 12px; box-shadow: 0 12px 32px #0005; opacity: var(--cue-opacity, 1); pointer-events: auto; font: 12px var(--font); }
+.theme-menu:not(:popover-open) { display: none; }
+.theme-menu::backdrop { background: transparent; }
+.theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 7px; padding: 10px 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.theme-menu button:hover, .theme-menu button:focus-visible { background: var(--fill-2); outline: none; }
+.theme-menu button:disabled { opacity: .5; }
+.theme-check { margin-left: auto; visibility: hidden; }
+[aria-checked="true"] > .theme-check { visibility: visible; }
+.theme-swatches { display: flex; width: 31px; height: 21px; border: 1px solid #8886; border-radius: 5px; overflow: hidden; flex-shrink: 0; }
+.theme-swatches i { width: 33.33%; }
+.theme-swatches[data-preview="original"] i:nth-child(1) { background: #2b013d; }
+.theme-swatches[data-preview="original"] i:nth-child(2) { background: #3f3642; }
+.theme-swatches[data-preview="original"] i:nth-child(3) { background: #3c83f5; }
+.theme-swatches[data-preview="codex-dark"] i:nth-child(1) { background: #1d1e1e; }
+.theme-swatches[data-preview="codex-dark"] i:nth-child(2) { background: #181818; }
+.theme-swatches[data-preview="codex-dark"] i:nth-child(3) { background: #873e60; }
+.theme-swatches[data-preview="codex-gray"] i:nth-child(1) { background: #333333; }
+.theme-swatches[data-preview="codex-gray"] i:nth-child(2) { background: #2d2d2d; }
+.theme-swatches[data-preview="codex-gray"] i:nth-child(3) { background: #873e60; }
+.theme-swatches[data-preview="codex-light"] i:nth-child(1) { background: #f7f7f8; }
+.theme-swatches[data-preview="codex-light"] i:nth-child(2) { background: #ffffff; }
+.theme-swatches[data-preview="codex-light"] i:nth-child(3) { background: #fdedf4; }
+.theme-swatches[data-preview^="codex-very-light-gray"] i:nth-child(1) { background: #282828; }
+.theme-swatches[data-preview^="codex-very-light-gray"] i:nth-child(2) { background: #363636; }
+.theme-swatches[data-preview="codex-very-light-gray"] i:nth-child(3) { background: #555555; }
+.theme-swatches[data-preview="codex-very-light-gray-pink"] i:nth-child(3) { background: #873e60; }
+
+/* A tiny conversation minimap; it never creates a tooltip or message preview. */
+.conversation-rail { position: absolute; z-index: 3; left: -6px; top: 50%; transform: translateY(-50%); width: 32px; height: calc(var(--rail-count, 1) * 12px); max-height: calc(100% - 18px); display: flex; flex-direction: column; align-items: flex-start; padding: 0; pointer-events: auto; touch-action: pan-y; }
+.conversation-rail[hidden] { display: none; }
+.conversation-mark { display: flex; align-items: center; width: 32px; flex: 1; min-height: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.conversation-mark span { display: block; width: var(--mark-width, 7px); max-width: 28px; height: 2px; min-height: 2px; border-radius: 0; background: var(--rail-idle); transition: width 130ms ease-out, background-color 130ms ease-out; pointer-events: none; }
+.conversation-mark.current span { width: max(16px, var(--mark-width, 7px)); background: var(--rail-current); }
+.conversation-mark:hover span { background: var(--rail-current); }
+.conversation-mark:focus-visible { outline: none; }
+.conversation-mark:focus-visible span { width: 28px; background: var(--rail-current); outline: 1px solid var(--rail-current); outline-offset: 2px; }
+.has-conversation-rail #messages { padding-left: 31px; }
+@media (prefers-reduced-motion: reduce) { .conversation-mark span { transition: none; } }
+
+/* Theme every Cue surface, while capture/privacy state colors keep their meaning. */
+:root[data-cue-theme^="codex"] body { color: var(--tx-1); }
+:root[data-cue-theme^="codex"] .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-cue-theme^="codex"] :is(#toolbar, #toolbar::after, .opacity-popover) { border-color: var(--bd-hair); box-shadow: none; }
+:root[data-cue-theme^="codex"] #toolbar button { color: var(--tx-1); }
+:root[data-cue-theme^="codex"] #toolbar :is(.tb-stop.active, .tb-quit:hover) { color: var(--theme-danger); }
+:root[data-cue-theme^="codex"] #toolbar :is(.tb-logo, .tb-settings, .tb-sessions) { background: var(--fill-1) !important; }
+:root[data-cue-theme^="codex"] #toolbar button:hover { background: var(--theme-hover); }
+:root[data-cue-theme^="codex"] :is(.tb-divider, .response-sep::before, .response-sep::after, .library-menu-divider) { background: var(--bd-hair); }
+:root[data-cue-theme^="codex"] :is(.opacity-label, .opacity-popover span, .s-opacity-row span, .tb-hide .chev) { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] #chat-sidebar { background: var(--theme-sidebar); color: var(--tx-1); border-color: var(--bd-hair); padding: 8px; border-radius: 10px; }
+:root[data-cue-theme^="codex"] :is(.library-menu, .model-menu, .meeting-mode-menu, .mode-actions) { background: var(--theme-elevated); color: var(--tx-1); border-color: var(--bd-hair); }
+:root[data-cue-theme^="codex"] :is(.library-item, .library-options, .library-icon-button, #chat-sidebar-toggle, .library-action, .library-restore, .model-option, .meeting-mode-option, .meeting-mode-manage) { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] :is(.library-row:hover, .library-options:hover, .library-options[aria-expanded="true"], .library-action:hover, .library-action:focus-visible, .library-restore:hover, .library-icon-button:hover, #chat-sidebar-toggle:hover, .model-menu-row:hover, .model-menu-row:focus-within, .meeting-mode-option:hover, .meeting-mode-option:focus-visible, .meeting-mode-manage:hover) { background: var(--theme-hover); color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(.library-row.selected, #sidebar-tabs button[aria-pressed="true"], .mode-row.selected) { background: var(--theme-selected); color: var(--tx-1); box-shadow: none; }
+:root[data-cue-theme^="codex"] :is(.library-item-title, .library-heading, #sidebar-new-chat) { color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(#sidebar-new-chat, #sidebar-tabs) { background: var(--fill-1); border-color: var(--bd-hair); }
+:root[data-cue-theme^="codex"] :is(.library-group, .library-item-date, .library-footer, .library-empty, #sidebar-tabs button, #sidebar-search::placeholder, .model-group-title, .model-option-id, .model-empty, .model-loading) { color: var(--tx-mut); }
+:root[data-cue-theme^="codex"] #sidebar-search::placeholder { color: var(--tx-mut); opacity: 1; }
+:root[data-cue-theme^="codex"] :is(#sidebar-search, .library-rename input, .history-input, .history-editor) { background: var(--theme-field); border-color: var(--bd-hair); color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(.library-pin, .library-recording-turn strong, .library-recording-notes h3, .model-selected, .meeting-mode-check, #sidebar-notice, #history-notice) { color: var(--theme-link); }
+:root[data-cue-theme^="codex"] :is(.library-action.danger, .model-delete:hover, .history-danger, #mode-delete) { color: var(--theme-danger); }
+:root[data-cue-theme^="codex"] #composer { background: var(--theme-control); border-color: var(--bd-strong); box-shadow: none; }
+:root[data-cue-theme^="codex"] #composer.focused { border-color: var(--theme-link); box-shadow: 0 0 0 1px var(--theme-link); }
+:root[data-cue-theme^="codex"] :is(#input, .ai-text, .answer-content strong, #library-detail, .session-card-title, .session-summary, .session-notes, .session-turn p) { color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(#placeholder, .shortcut-hint, .response-sep, .status-line, .chat-empty, .chat-interrupted, .interim-transcript, .history-help, .session-meta, .session-preview, .sessions-empty, .sessions-caption) { color: var(--tx-mut); }
+:root[data-cue-theme^="codex"] .user-message-body { background: var(--theme-user); color: var(--theme-user-text); box-shadow: none; border-radius: 18px; font-weight: 400; }
+:root[data-cue-theme^="codex"] .user-message-toggle { color: inherit; }
+:root[data-cue-theme^="codex"] :is(.user-message-actions button, .answer-copy, .act, .act .ic, .history-btn, .more-btn, .smart-pill, .s-close, .ts-close-btn) { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] :is(.user-message-actions button:hover, .answer-copy:hover, .act:hover, .history-btn:hover, .more-btn:hover) { color: var(--tx-1); background: var(--theme-hover); }
+:root[data-cue-theme^="codex"] :is(.act-primary, .smart-pill.on, .history-btn.active, #chat-context-toggle[aria-pressed="true"], .category-pill) { color: var(--theme-link); background: var(--fill-2); border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] :is(.act-secondary, .keycap, .history-btn, .answer-copy, .session-icon-btn, .history-button) { background-color: transparent; border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] .keycap { color: var(--tx-2); box-shadow: none; }
+:root[data-cue-theme^="codex"] :is(#send-btn, #latest-answer, .ob-primary, .modes-primary, .mode-active-dot) { background: var(--accent); color: var(--theme-on-accent); box-shadow: none; border-color: transparent; }
+:root[data-cue-theme^="codex"] :is(#send-btn:hover, #latest-answer:hover) { background: var(--accent-hi); }
+:root[data-cue-theme^="codex"] #send-btn.busy { background: var(--theme-selected); color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(.sep, #chat-strip button) { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] #new-answer-thread { color: var(--tx-2); background: var(--fill-1); border-color: var(--bd-strong); }
+:root[data-cue-theme="codex-light"] #toolbar .tb-logo { background: #292929 !important; }
+:root[data-cue-theme^="codex"] :is(#message-edit-banner, .history-user-text, .session-card) { background: var(--fill-1); color: var(--tx-2); border-color: var(--bd-hair); }
+:root[data-cue-theme^="codex"] #message-edit-cancel { color: var(--theme-link); }
+:root[data-cue-theme^="codex"] :is(.answer-code, .ai-text pre) { background: var(--theme-code); border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] .answer-code-header { background: var(--theme-code-head); border-color: var(--bd-hair); }
+:root[data-cue-theme^="codex"] :is(.answer-code-language, .answer-code-copy, .answer-code-wrap) { color: var(--tx-2); border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] .answer-content .answer-code code { color: var(--theme-code-text); }
+:root[data-cue-theme^="codex"] :is(.answer-code-copy:hover, .answer-code-wrap:hover, .answer-code-wrap[aria-pressed="true"]) { background: var(--theme-hover); color: var(--tx-1); }
+:root[data-cue-theme^="codex"] .answer-content :not(pre) > code { color: var(--syntax-name); background: var(--fill-2); }
+:root[data-cue-theme^="codex"] :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta .hljs-keyword) { color: var(--syntax-keyword); }
+:root[data-cue-theme^="codex"] :is(.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-tag) { color: var(--syntax-name); }
+:root[data-cue-theme^="codex"] :is(.hljs-variable, .hljs-params, .hljs-property, .hljs-attr, .hljs-built_in, .hljs-type) { color: var(--syntax-variable); }
+:root[data-cue-theme^="codex"] :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: var(--syntax-string); }
+:root[data-cue-theme^="codex"] :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet, .hljs-meta, .hljs-section) { color: var(--syntax-number); }
+:root[data-cue-theme^="codex"] :is(.hljs-comment, .hljs-quote) { color: var(--syntax-comment); }
+:root[data-cue-theme^="codex"] :is(.hljs-operator, .hljs-punctuation) { color: var(--theme-code-text); }
+:root[data-cue-theme^="codex"] .hljs-deletion { color: var(--theme-danger); }
+:root[data-cue-theme^="codex"] :is(.answer-table th, .answer-table tr:nth-child(even) td, .answer-equation) { background: var(--fill-1); color: var(--tx-1); }
+:root[data-cue-theme^="codex"] .answer-content blockquote { border-color: var(--theme-link); color: var(--tx-2); }
+:root[data-cue-theme^="codex"] .answer-content li::marker { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] :is(#settings, #sessions-dialog, #onboard, #consent, #meeting-modes, .transcript-sidebar) { background: var(--panel-bg); color: var(--tx-1); border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] :is(.s-title, .ob-title, .ob-body strong, .cs-title, .sessions-head h2, .ts-title, .session-section-title, .mode-row.selected .mode-select, .mode-file-name) { color: var(--tx-1); }
+:root[data-cue-theme^="codex"] :is(.s-label, .s-field span, .model-field > label, .s-seg button, .s-tab, .s-select, .s-action, .s-caller, .s-caller button, .session-icon-btn, .history-button, .ob-body, .cs-body, .mode-select, .mode-file-drop, .mode-file-drop strong, .mode-actions button, .mode-order-controls button) { color: var(--tx-2); }
+:root[data-cue-theme^="codex"] :is(.s-hint, .s-help, .s-note, .s-counter, .s-hint-block, .s-caller-empty, .modes-head p, .mode-reorder-hint, .mode-context-meta, .mode-file-drop small, .mode-privacy-note, .mode-file-meta, #mode-file-count) { color: var(--tx-mut); }
+:root[data-cue-theme^="codex"] :is(.s-field input, #settings textarea, .s-select, #mode-context, .model-trigger) { background: var(--theme-field); color: var(--tx-1); border-color: var(--bd-strong); }
+:root[data-cue-theme^="codex"] :is(.s-tab.on, .s-seg button.on, .mode-new, .modes-ghost, .ob-body .hl, .session-speaker) { color: var(--theme-link); background: var(--fill-2); }
+:root[data-cue-theme^="codex"] :is(.modes-sidebar, .whisper-card, .publik-card) { background: var(--theme-sidebar); border-color: var(--bd-hair); }
+:root[data-cue-theme^="codex"] :is(.mode-icon-button, .mode-row-icon, .mode-file, .s-action, .s-seg, .ob-body .kbd, .ts-turn.ts-you, .ts-turn.ts-them) { background: var(--fill-1); border-color: var(--bd-hair); color: var(--tx-2); }
+:root[data-cue-theme^="codex"] :is(.stt-disconnected, .audio-source:is([data-state="off"], [data-state="paused"], [data-state="muted"])) { color: var(--tx-mut); }
+:root[data-cue-theme^="codex"] .audio-source:is([data-state="off"], [data-state="paused"], [data-state="muted"]) :is(.audio-source-icon, .audio-bars) { color: var(--tx-mut); }
+:root[data-cue-theme^="codex"] ::selection { background: var(--theme-selection, #f077af55); color: var(--tx-1); }

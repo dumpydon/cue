@@ -3,8 +3,8 @@ const assert = require('node:assert');
 const { DEFAULTS, resolveShortcuts, findConflicts, isValid } = require('../src/shortcuts');
 
 test('defaults cover the core actions', () => {
-  assert.strictEqual(DEFAULTS.say, 'CommandOrControl+Return');
-  assert.strictEqual(DEFAULTS.assist, 'CommandOrControl+Shift+Return');
+  assert.strictEqual(DEFAULTS.say, 'Shift+Return');
+  assert.strictEqual(DEFAULTS.assist, 'Alt+Shift+Return');
   assert.ok(DEFAULTS.leetcode);
   assert.ok(DEFAULTS.quit);
 });
@@ -16,7 +16,7 @@ test('resolveShortcuts merges overrides', () => {
 });
 
 test('findConflicts detects duplicate accelerators', () => {
-  const map = resolveShortcuts({ leetcode: 'CommandOrControl+Shift+Return' });
+  const map = resolveShortcuts({ leetcode: DEFAULTS.assist });
   const conflicts = findConflicts(map);
   assert.ok(conflicts.some(([a, b]) => (a === 'assist' && b === 'leetcode') || (a === 'leetcode' && b === 'assist')));
 });

@@ -9,6 +9,7 @@ const { createFileStore } = require('./settings-store-core');
 const { normalizeBaseUrl } = require('./openai-compatible');
 const modelPreferences = require('./model-preferences');
 const meetingModes = require('./meeting-modes');
+const appearance = require('./appearance');
 
 const fileStore = createFileStore(() => app.getPath('userData'), 'cue-data.json');
 
@@ -17,6 +18,7 @@ const fileStore = createFileStore(() => app.getPath('userData'), 'cue-data.json'
 const MAX_AI_RULES_CHARS = 2000;
 
 const DEFAULTS = {
+  attachmentQuality: 'balanced',
   provider: 'openai',
   sttProvider: 'auto',
   localWhisper: {
@@ -78,9 +80,12 @@ const DEFAULTS = {
   aiRules: '',
   // Overlay opacity (1 = fully opaque). Clamped so the window never vanishes.
   opacity: 1,
+  appearanceTheme: appearance.DEFAULT_THEME,
+  windowZoomFactor: 1,
   // Current run's choice; main resets it to true before constructing windows.
   screenShareProtection: true,
   followAllWorkspaces: false,
+  uncannyPresence: true,
   // Slides: opt-in auto slide tracking (memory-only, forwarded, never written to disk).
   slides: {
     enabled: false,
@@ -139,7 +144,7 @@ function clampOpacity(value) {
 
 // The renderer saves an entire settings snapshot. It must not replace newer
 // bounds recorded by a drag/resize while that snapshot was open.
-const RENDERER_READ_ONLY = ['publik', 'windowX', 'windowY', 'windowWidth', 'windowHeight', 'screenShareProtection', 'followAllWorkspaces', 'modelPreferences', 'macRegistrationVersion', 'meetingModes'];
+const RENDERER_READ_ONLY = ['publik', 'windowX', 'windowY', 'windowWidth', 'windowHeight', 'windowZoomFactor', 'screenShareProtection', 'followAllWorkspaces', 'uncannyPresence', 'modelPreferences', 'macRegistrationVersion', 'meetingModes'];
 
 let data = null;
 let lastError = null;
@@ -164,6 +169,7 @@ function load() {
   if (data) return data;
   const loaded = fileStore.load();
   data = deepMerge(DEFAULTS, loaded ? loaded.data : {});
+  data.appearanceTheme = appearance.normalize(data.appearanceTheme);
   data.modelPreferences = loaded?.data?.modelPreferences
     ? modelPreferences.normalize(loaded.data.modelPreferences) : modelPreferences.seed(loaded?.data?.models);
   data.meetingModes = meetingModes.normalize(loaded?.data?.meetingModes);
@@ -286,6 +292,8 @@ module.exports = {
     }
     nextSettings.baseUrl = normalizeBaseUrl(nextSettings.baseUrl);
     nextSettings.opacity = clampOpacity(nextSettings.opacity);
+    if (!['economy', 'balanced', 'detail'].includes(nextSettings.attachmentQuality)) nextSettings.attachmentQuality = 'balanced';
+    nextSettings.appearanceTheme = appearance.normalize(nextSettings.appearanceTheme);
     const previous = data;
     data = nextSettings;
     if (!save()) data = previous;

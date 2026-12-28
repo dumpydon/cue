@@ -1,9 +1,9 @@
-// Configurable global shortcuts. Kept dependency-free so it is unit-testable.
+// Configurable shortcuts. Kept dependency-free so it is unit-testable.
 // Accelerator strings follow Electron's format, e.g. 'CommandOrControl+Return'.
 
 const DEFAULTS = {
-  say: 'CommandOrControl+Return',
-  assist: 'CommandOrControl+Shift+Return',
+  say: 'Shift+Return',
+  assist: 'Alt+Shift+Return',
   leetcode: 'CommandOrControl+H',
   quit: 'CommandOrControl+Shift+X',
   hide: 'CommandOrControl+Shift+/',

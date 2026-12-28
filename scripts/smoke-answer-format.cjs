@@ -112,8 +112,13 @@ app.on('browser-window-created', (_event, win) => {
       wc.send('llm:token', {text:'A **discounted cash flow (DCF)** estimates what a business is worth today by discounting its expected future cash flows.\n\n## How it works\n1. Forecast free cash flow.\n2. Discount each year at an appropriate rate.\n3. Add the present value of the terminal value.\n\n\\[\nPV = \\sum_{t=1}^{n} \\frac{FCF_t}{(1+r)^t}\n\\]\n\n## What to watch\nThe result is sensitive to the **discount rate** and **terminal growth** assumptions.'}); wc.send('llm:done');
       await until(() => js("document.querySelectorAll('.response-group').length===3 && document.querySelectorAll('.answer-actions').length===3"), 'structured explanatory answer');
       await js("document.querySelector('#latest-answer').click()");
-      const measure = await js("(() => {const a=document.querySelector('.response-group:last-child .ai-text'),p=a.querySelector('p');return {answer:a.clientWidth,prose:p.getBoundingClientRect().width};})()");
-      assert.ok(measure.prose < measure.answer - 50, 'wide answers keep a comfortable prose line length');
+      const measure = await js(`(() => {
+        const answer = document.querySelector('.response-group:last-child .ai-text');
+        return { answer: answer.clientWidth, prose: answer.querySelector('p').getBoundingClientRect().width,
+          width: document.querySelector('#messages').clientWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      })()`);
+      assert.ok(measure.prose > 0 && Math.abs(measure.prose - measure.answer) < 2, 'prose uses the shared conversation column');
+      assert.ok(measure.answer <= Math.min(measure.width, 50 * measure.rem) + 1, 'wide answers stay within the 50rem reading measure');
       await screenshot('structured-explanation');
       clearTimeout(timeout); console.log('PASS: readable structured answers, whole-answer and Markdown copy, persistent code wrapping, reader-controlled scrolling, math, safe content and narrow layouts.'); app.quit();
     } catch (error) { fail(error); }

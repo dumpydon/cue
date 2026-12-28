@@ -39,3 +39,6 @@ node_modules/electron/dist/electron.exe.bak
 # Website deployment/runtime state and generated review artifacts
 site/.wrangler/
 site/film-src/previews/
+
+/renderer/vendor/pdf/
+/output/pdf/codex-appearance-inspection.pdf

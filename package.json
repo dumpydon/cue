@@ -1,7 +1,7 @@
 {
   "name": "cue",
-  "version": "0.4.17",
-  "description": "Open-source cross-platform invisible AI overlay \u2014 three separate inputs (screen, mic, system audio) into an LLM. A Cluely-style copilot for meetings and coding problems.",
+  "version": "0.4.18",
+  "description": "Open-source cross-platform invisible AI overlay — three separate inputs (screen, mic, system audio) into an LLM. A Cluely-style copilot for meetings and coding problems.",
   "license": "GPL-3.0-or-later",
   "author": "cue",
   "main": "main.js",
@@ -36,6 +36,7 @@
     "electron-builder": "^26.15.3",
     "esbuild": "0.28.2",
     "extract-zip": "^2.0.1",
+    "pdfjs-dist": "4.10.38",
     "resedit": "^3.0.2",
     "tar": "^7.5.22"
   },

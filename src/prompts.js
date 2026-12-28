@@ -4,7 +4,17 @@
 // then optionally the user's AI rules appended at the end.
 
 const { appendAiRules } = require('./profile-context');
-const { formatTranscript, questionTranscript } = require('./response-context');
+const { formatTranscript, selectTranscript, formatSelectedTranscript, questionTranscript } = require('./response-context');
+
+// Build the request and its history attachment from the same transcript slice.
+// Keep build() returning the original string for prompt-only callers.
+function conversationPrompt(limit, maxChars, prompt, select = ctx => ctx.transcript) {
+  const buildInput = ctx => {
+    const selected = selectTranscript(select(ctx), limit, maxChars);
+    return { text: prompt(formatSelectedTranscript(selected), ctx), transcript: selected.turns.length ? selected : null };
+  };
+  return { buildInput, build: ctx => buildInput(ctx).text };
+}
 
 function buildSystem(base, contextBlock) {
   if (!contextBlock) return base;
@@ -69,10 +79,8 @@ const MODES = {
         contextBlock
       ), aiRules, 'assist');
     },
-    build(ctx) {
-      const t = formatTranscript(ctx.transcript, 14);
-      return 'Recent conversation:\n' + (t || '(none)') + '\n\nRespond with exactly what I should say right now.';
-    }
+    ...conversationPrompt(14, undefined, t =>
+      'Recent conversation:\n' + (t || '(none)') + '\n\nRespond with exactly what I should say right now.'),
   },
 
   // ── Say: what to say next ──────────────────────────────────────────────────
@@ -99,11 +107,8 @@ const MODES = {
         contextBlock
       ), aiRules, 'say');
     },
-    build(ctx) {
-      const t = formatTranscript(ctx.transcript, 16);
-      return 'Conversation so far:\n' + (t || '(listening not started yet)') +
-        '\n\nWhat should I say next?';
-    }
+    ...conversationPrompt(16, undefined, t =>
+      'Conversation so far:\n' + (t || '(listening not started yet)') + '\n\nWhat should I say next?'),
   },
 
   // ── Recap ──────────────────────────────────────────────────────────────────
@@ -126,15 +131,13 @@ const MODES = {
         contextBlock
       ), aiRules, 'recap');
     },
-    build(ctx) {
-      const t = formatTranscript(ctx.transcript, 0, 48000);
-      return 'Captured conversation (an omission marker means earlier material is unavailable):\n' + (t || '(nothing captured yet)') + '\n\nRecap only the available conversation.';
-    }
+    ...conversationPrompt(0, 48000, t =>
+      'Captured conversation (an omission marker means earlier material is unavailable):\n' + (t || '(nothing captured yet)') + '\n\nRecap only the available conversation.'),
   },
 
   // ── Ask: free-form question ────────────────────────────────────────────────
   ask: {
-    needsScreen: true,
+    needsScreen: false,
     userBubble: null,
     small: false,
     resumeMode: 'ask',
@@ -149,10 +152,8 @@ const MODES = {
         contextBlock
       ), aiRules, 'ask');
     },
-    build(ctx) {
-      const t = formatTranscript(ctx.transcript, 12);
-      return (t ? 'Recent conversation:\n' + t + '\n\n' : '') + 'Question: ' + ctx.userText;
-    }
+    ...conversationPrompt(12, undefined, (t, ctx) =>
+      (t ? 'Recent conversation:\n' + t + '\n\n' : '') + 'Question: ' + ctx.userText),
   },
 
   // ── Answer This: answer one specific transcript question ─────────────────
@@ -178,12 +179,11 @@ const MODES = {
         contextBlock
       ), aiRules, 'answerThis');
     },
-    build(ctx) {
-      const preceding = formatTranscript(questionTranscript(ctx.transcript, ctx.userText), 10, 8000);
-      return (preceding ? 'Conversation leading up to the selected question (reference only):\n' + preceding + '\n\n' : '') +
-        'Answer this specific interview question:\n\n' + JSON.stringify(ctx.userText || '(no question provided)') +
-        '\n\nGive the answer the candidate should say out loud. Keep the selected question as the target.';
-    }
+    ...conversationPrompt(10, 8000, (preceding, ctx) =>
+      (preceding ? 'Conversation leading up to the selected question (reference only):\n' + preceding + '\n\n' : '') +
+      'Answer this specific interview question:\n\n' + JSON.stringify(ctx.userText || '(no question provided)') +
+      '\n\nGive the answer the candidate should say out loud. Keep the selected question as the target.',
+    ctx => questionTranscript(ctx.transcript, ctx.userText)),
   },
 
   // ── LeetCode: pure coding solver — no personal context, no AI rules ─────
@@ -203,4 +203,9 @@ const MODES = {
   }
 };
 
-module.exports = { MODES, formatTranscript };
+function buildFeatureInput(mode, ctx) {
+  const def = MODES[mode];
+  return def.buildInput ? def.buildInput(ctx) : { text: def.build(ctx), transcript: null };
+}
+
+module.exports = { MODES, buildFeatureInput, formatTranscript };

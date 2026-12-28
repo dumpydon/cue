@@ -1,6 +1,7 @@
 const { DEFAULTS } = require('./shortcuts');
 
-const ACTION_NAMES = ['say', 'assist', 'leetcode', 'quit'];
+// Shift+Enter is handled inside Cue so other apps keep their newline shortcut.
+const ACTION_NAMES = ['assist', 'leetcode', 'quit'];
 
 // Unregister unused accelerators with the OS. Ignoring their callbacks alone
 // would still swallow the keystrokes before another application receives them.

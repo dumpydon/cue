@@ -40,7 +40,7 @@ app.on('browser-window-created', (_event, main) => {
     if (!main.webContents.getURL().endsWith('/renderer/index.html')) return;
     try {
       const js = code => main.webContents.executeJavaScript(code, true);
-      await until(() => js('!!window.CueMeetingModeUI && !!document.querySelector("#messages .ai-text")'), 'renderer ready');
+      await until(() => js('!!window.CueMeetingModeUI && !!document.querySelector("#messages .chat-empty, #messages .ai-text")'), 'renderer ready');
       await js('window.CueMeetingModeUI.ready');
       if (!recoveryLaunch) await js('window.cue.permissionsShow()');
       await until(() => BrowserWindow.getAllWindows().length === 2, 'permission review');
@@ -82,6 +82,7 @@ app.on('browser-window-created', (_event, main) => {
       }
       await rjs('document.querySelector("#continue-btn").click()');
       await until(() => review.isDestroyed(), 'return to Cue'); assert.equal(main.isAlwaysOnTop(), true);
+      if (process.platform === 'darwin') assert.equal(main.isFocusable(), false, 'return to passive Cue');
       await js('window.cue.restart()');
       await until(() => quitRequests === 2, 'ordinary restart');
       assert.equal(relaunch.args.some(arg => arg.startsWith('--cue-request-screen-after-repair')), false, 'ordinary restarts cannot keep requesting the repaired permission');

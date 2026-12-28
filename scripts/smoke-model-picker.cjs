@@ -32,7 +32,8 @@ app.on('browser-window-created',(_event,win)=>{
     if(!win.webContents.getURL().endsWith('/renderer/index.html'))return;
     try {
       const wc=win.webContents, js=async code=>{try{return await wc.executeJavaScript(code,true);}catch(error){throw new Error(code.slice(0,180)+'\n'+error.message);}};
-      await until(()=>js('!!document.querySelector("#messages .ai-text")'),'renderer initialization');
+      const chatReady = () => js('!!document.querySelector("#messages .ai-text, #messages .chat-empty")');
+      await until(chatReady,'renderer initialization');
       assert.equal(await js('window.cue.settingsGet().then(s=>Object.values(s.apiKeys).every(key=>!key))'),true);
       const area=screen.getPrimaryDisplay().workArea;
       win.setBounds(geometry.restoreBounds({windowWidth:700,windowHeight:700},area));await pause(100);
@@ -73,7 +74,7 @@ app.on('browser-window-created',(_event,win)=>{
       assert.equal(await js('document.querySelector("#model-smart").value'),'gpt-5.6-luna');
       await click('#s-close');await pause(100);
       const loaded=new Promise(resolve=>wc.once('did-finish-load',resolve));wc.reload();await loaded;
-      await until(()=>js('!!document.querySelector("#messages .ai-text")'),'renderer reload');
+      await until(chatReady,'renderer reload');
       await openSettings();await click('#model-fast-toggle');await pause(80);
       assert.equal(await js('!!document.querySelector("#model-menu .model-option[data-model=\\"gpt-5.6-luna\\"]")'),false,'deleted preset stays hidden across reload');
       await js('document.querySelector("#model-fast").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');

@@ -154,7 +154,10 @@
     }
     for (const [tier, field] of Object.entries(fields)) {
       field.button.innerHTML = icon('chevron-down', { size: 15 });
-      field.button.addEventListener('click', () => { if (active === tier) close(true); else { open(tier); field.input.focus(); } });
+      field.button.addEventListener('click', () => {
+        if (active === tier) close(cue.platform !== 'darwin');
+        else { open(tier); if (cue.platform !== 'darwin') field.input.focus(); }
+      });
       field.input.addEventListener('click', () => open(tier));
       field.input.addEventListener('input', () => open(tier, true));
       field.input.addEventListener('keydown', event => {

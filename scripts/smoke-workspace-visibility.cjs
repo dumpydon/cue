@@ -22,6 +22,29 @@ app.on('browser-window-created',(_,win)=>{
    await until(()=>js('!!document.querySelector("#workspace-btn").dataset.mode'),'workspace toggle ready');
    assert.equal(win.isVisibleOnAllWorkspaces(),false,'normal desktop-only membership is the default');
    const initial=win.getBounds(),protection=await js('window.cue.protectionGet()');
+   if (process.platform === 'darwin') {
+    const toggle = async () => {
+      await js('document.querySelector("#presence-btn").click()');
+      await until(() => js('!document.querySelector("#presence-btn").disabled'), 'Uncanny Presence saved');
+    };
+    await until(() => js('!document.querySelector("#presence-btn").hidden'), 'Uncanny Presence loaded');
+    const presence = await js(`(() => {
+      const button = document.querySelector('#presence-btn');
+      return [button.offsetWidth, button.offsetHeight, button.textContent.trim(), button.getAttribute('aria-label'),
+        button.title.startsWith('Uncanny Presence'), getComputedStyle(button.querySelector('.presence-mark')).maskImage !== 'none'];
+    })()`);
+    assert.deepEqual(presence, [28, 28, '', 'Uncanny Presence', true, true], 'compact named icon beside the pin');
+    assert.equal(win.isFocusable(), false);
+    await toggle();
+    assert.equal(win.isFocusable(), true);
+    await js('window.cue.settingsSet({uncannyPresence:true})');
+    const reload = new Promise(resolve => wc.once('did-finish-load', resolve));
+    wc.reload(); await reload;
+    await until(() => js('document.querySelector("#presence-btn").getAttribute("aria-pressed")==="false"'), 'saved focus mode restored');
+    await toggle();
+    assert.equal(win.isFocusable(), false);
+    assert.equal(win.isVisibleOnAllWorkspaces(), false);
+   }
    assert.equal(await js('document.querySelector("#workspace-btn").dataset.mode'),'this-desktop');
    assert.equal(await js('document.querySelector("#workspace-btn").getAttribute("aria-pressed")'),'true');
    await js('document.querySelector("#workspace-btn").click();document.querySelector("#workspace-btn").click()');

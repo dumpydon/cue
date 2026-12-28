@@ -1,0 +1,173 @@
+/* Reading layout follows the visible pane, including sidebar and native zoom.
+   The Electron window also contains 600 native DIP of transparent gutters. */
+:root { --content-zoom: var(--native-zoom); }
+#app { container-name: cue-window; container-type: inline-size; }
+.theme-menu { max-height: calc(100vh - 16px); overflow-y: auto; }
+.theme-zoom-row { display: flex; align-items: center; justify-content: space-between; padding: 8px; margin: 3px 2px 0; border-top: 1px solid var(--bd-hair); color: var(--tx-2); font: 11px var(--font); }
+.theme-zoom-row output { font-variant-numeric: tabular-nums; }
+#panel-wrap { width: calc(100% - 32px / var(--native-zoom)); }
+#panel {
+  padding: max(4px, calc(12px / var(--native-zoom) - var(--incognito-inset)));
+  transition: border-radius 180ms ease;
+}
+#answer-thread-bar {
+  position: relative; top: auto; left: auto; right: auto;
+  flex: 0 0 auto; min-width: 0; gap: 8px;
+  margin-bottom: 7px; padding: 0 2px;
+}
+#panel-main {
+  container-name: chat-pane; container-type: size;
+  --chat-measure: 50rem;
+  --chat-edge: calc(8px / var(--native-zoom));
+  --chat-font: 18px;
+}
+#panel-main:has(.has-conversation-rail) { --chat-edge: calc(30px / var(--native-zoom)); }
+#answer-feed { min-height: 0; }
+#answer-feed #latest-answer { display: grid; place-items: center; width: calc(30px / var(--native-zoom)); height: calc(30px / var(--native-zoom)); padding: 0; bottom: calc(6px / var(--native-zoom)); border: 1px solid var(--bd-strong); border-radius: 50%; background: var(--theme-elevated, #293449); color: var(--tx-1); font: 500 calc(20px / var(--native-zoom))/1 var(--font); box-shadow: 0 2px 8px #0003; }
+#answer-feed #latest-answer[hidden] { display: none; }
+#messages {
+  padding: 3px var(--chat-edge) 14px;
+  scrollbar-width: thin; scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  font-size: var(--chat-font);
+}
+#panel-main .has-conversation-rail #messages { padding-left: var(--chat-edge); }
+#messages > .response-group {
+  width: 100%; max-width: var(--chat-measure);
+  margin-inline: auto; align-self: center;
+  font-size: var(--chat-font);
+}
+#messages > :is(.history-load-earlier, .chat-empty, .status-line) { max-width: var(--chat-measure); margin-inline: auto; }
+#messages .answer-content > :is(p, ol, ul, blockquote, h1, h2, h3, h4, h5, h6) { max-width: none; }
+#messages .ai-text { width: 100%; font-size: var(--chat-font); line-height: 1.6; margin: 12px 0 2px; }
+#messages .ai-text.small { font-size: 16px; }
+#messages .user-bubble { max-width: min(88%, 44rem); }
+#messages .user-message-body { font-size: var(--chat-font); padding: 10px 14px; font-weight: 400; }
+#messages .user-message-actions { margin-top: 2px; height: 24px; }
+#messages .response-sep { display: flex; align-items: center; gap: 12px; white-space: nowrap; margin: 22px 0 12px; }
+#messages .response-sep::before, #messages .response-sep::after { position: static; flex: 1; min-width: 0; width: auto; }
+#panel-main > :is(#chat-strip, #action-row, #composer) {
+  width: calc(100% - 2 * var(--chat-edge));
+  max-width: var(--chat-measure); align-self: center;
+}
+#chat-strip { margin-bottom: 5px; }
+#action-row { gap: 5px; margin-top: 7px; }
+#composer { margin-top: 9px; margin-bottom: 0; padding: 12px; gap: 8px; flex-shrink: 0; }
+#composer.stt-ready { margin-bottom: 20px; }
+#input { display: block; padding: 0; margin: 0; min-height: 24px; max-height: clamp(24px, 20cqh, 140px); line-height: 24px; }
+#input-area { min-height: 24px; min-width: 0; }
+#placeholder { min-width: 0; font-size: 15px; line-height: 24px; gap: 4px; }
+.placeholder-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placeholder-shortcuts { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+/* A scrollbar-size rail should stay small when the user zooms the text. */
+#conversation-rail { left: 0; width: calc(28px / var(--native-zoom)); height: calc(var(--rail-count, 1) * 12px / var(--native-zoom)); }
+#conversation-rail .conversation-mark { width: calc(28px / var(--native-zoom)); }
+#conversation-rail .conversation-mark span { width: calc(var(--mark-width, 7px) / var(--native-zoom)); max-width: none; height: calc(2px / var(--native-zoom)); min-height: 0; }
+#conversation-rail .conversation-mark.current span { width: max(calc(16px / var(--native-zoom)), calc(var(--mark-width, 7px) / var(--native-zoom))); }
+#conversation-rail .conversation-mark:focus-visible span { width: calc(27px / var(--native-zoom)); }
+
+@container chat-pane (max-width: 680px) {
+  #messages .user-bubble { max-width: 100%; }
+  #placeholder .placeholder-shortcuts { display: none; }
+  #action-row .shortcut-hint { display: none; }
+}
+@container chat-pane (max-width: 420px) {
+  #chat-strip { gap: 3px; }
+  #chat-strip button { padding-inline: 3px; }
+  #composer { padding: 9px; }
+  #composer-bottom { gap: 5px; }
+  .smart-pill { padding-inline: 7px; }
+  .history-btn { padding-inline: 7px; }
+  #messages .user-message-body { padding: 9px 11px; }
+}
+@container chat-pane (max-height: 300px) and (max-width: 680px) {
+  #action-row { margin-top: 4px; gap: 4px; }
+  #action-row .act { min-width: 30px; height: 28px; justify-content: center; padding: 4px 6px; }
+  #action-row .act > span:not(.ic), #action-row .sep { display: none; }
+}
+@container chat-pane (max-height: 220px) {
+  #composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 7px 9px; gap: 7px; margin-top: 5px; }
+  #message-edit-banner { grid-column: 1 / -1; }
+  #composer-bottom { gap: 4px; }
+  #composer-bottom > :is(.smart-pill, .more-btn, .spacer) { display: none; }
+  #composer-bottom .history-btn { width: 27px; height: 28px; padding: 3px; border-color: transparent; }
+  #composer-bottom .history-btn > span:not(.ic) { display: none; }
+  #placeholder .placeholder-shortcuts { display: none; }
+  #input { max-height: 48px; }
+  #composer.stt-ready { margin-bottom: 0; }
+  #composer.stt-ready::after { display: none; }
+}
+@container chat-pane (max-height: 170px) {
+  #chat-strip { display: none; }
+  #action-row { zoom: calc(1 / var(--content-zoom)); width: calc(100% - 2 * var(--chat-edge) * var(--content-zoom)); max-width: calc(var(--chat-measure) * var(--content-zoom)); margin-top: 2px; }
+  #composer { margin-top: 3px; }
+  #composer #send-btn { width: 28px; height: 28px; }
+  #composer #input { max-height: 24px; }
+  #messages { padding-block: 1px 8px; }
+  #messages .response-sep { display: none; }
+  #messages .user-message-body { padding-block: 6px; }
+}
+
+#toolbar #presence-btn[hidden] { display: none; }
+#toolbar #presence-btn {
+  width: 28px; height: 28px; padding: 0; border-radius: 8px;
+  color: var(--tx-2);
+}
+#toolbar #presence-btn[aria-pressed="true"] {
+  color: var(--theme-link, #aff1dd);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+#toolbar #presence-btn:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+#toolbar #presence-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#toolbar #presence-btn:disabled { opacity: .6; cursor: default; }
+.presence-mark {
+  width: 18px; height: 18px; background: currentColor;
+  mask: url('assets/uncanny-presence-v2.png') center / contain no-repeat;
+}
+@container cue-window (max-width: 700px) {
+  #toolbar .tb-permissions > span:not(.ic) { display: none; }
+}
+
+/* Keep core controls usable in a small window, rather than wrapping a toolbar
+   according to the much wider transparent Electron viewport. */
+@container cue-window (max-width: 620px) {
+  #toolbar { gap: 2px; padding: 4px 5px; }
+  #toolbar :is(.tb-stop-label, .tb-hide-label) { display: none; }
+  #toolbar .tb-permissions { width: 28px; height: 28px; padding: 0; justify-content: center; }
+  #toolbar :is(.tb-stop, .tb-hide) { width: 28px; height: 28px; padding: 0; }
+  #toolbar .tb-divider { margin-inline: 1px; }
+}
+@container cue-window (max-width: 450px) {
+  #toolbar { padding: 3px 4px; zoom: calc(1 / var(--content-zoom)); --native-zoom: 1; }
+  #answer-thread-bar { zoom: calc(1 / var(--content-zoom)); }
+  #toolbar :is(.tb-logo, .tb-sessions, .tb-opacity-wrap) { display: none; }
+  #toolbar :is(.tb-settings, .tb-stop, .tb-hide, .tb-workspace, .tb-theme, .tb-quit) { width: 24px; height: 26px; padding: 0; }
+  #toolbar .tb-protection { width: 28px; height: 26px; }
+  #toolbar .tb-modes { width: 26px; height: 26px; }
+  #toolbar .theme-menu { zoom: var(--content-zoom); }
+}
+@media (max-height: 420px) {
+  #toolbar { zoom: calc(1 / var(--content-zoom)); --native-zoom: 1; }
+  #toolbar .theme-menu { zoom: var(--content-zoom); }
+  #answer-thread-bar { zoom: calc(1 / var(--content-zoom)); }
+}
+
+#attachment-preview:not([hidden]) {
+  display: flex; grid-column: 1 / -1; gap: 12px; align-items: flex-start;
+  overflow: auto; max-height: min(175px, 26cqh); padding: 3px; scrollbar-width: thin;
+}
+.attachment-card { flex: 0 0 auto; width: 162px; min-width: 0; font: 11px/1.4 var(--font); color: var(--tx-2); }
+.attachment-media { position: relative; width: fit-content; }
+.attachment-open { display: grid; place-items: center; width: 96px; height: clamp(36px, 13cqh, 88px); overflow: hidden;
+  padding: 0; background: var(--fill-1); color: var(--tx-2); border: 1px solid var(--bd-strong); border-radius: 9px; cursor: zoom-in; }
+.attachment-open:disabled { cursor: default; }
+.attachment-open img { width: 100%; height: 100%; object-fit: cover; }
+.attachment-remove { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; display: grid;
+  place-items: center; padding: 0; border: 1px solid #ffffff55; border-radius: 50%; color: white;
+  background: #232528; cursor: pointer; font: 16px/1 var(--font); }
+.attachment-name, .attachment-status { display: block; }
+.attachment-name { margin-top: 4px; color: var(--tx-1); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.attachment-status.ready { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.attachment-pages input { width: 7em; color: var(--tx-1); background: var(--fill-1); border: 1px solid var(--bd-strong); border-radius: 4px; }
+#composer-bottom #attachment-add { width:28px; height:28px; padding:0; flex:none; font-size:17px; }

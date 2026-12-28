@@ -18,8 +18,8 @@ The interactive demo above the film on the website lets you move Cue over a samp
 ## Install and start
 
 **Mac download.** Choose the Apple silicon or Intel ZIP in the [installation guide](https://cue.dumpydon.workers.dev/install/), unzip it, and move **cue.app** to **Applications**.
-The guide lists the checksum for each archive.
-The [v0.4.17 developer preview](https://github.com/dumpydon/cue/releases/tag/v0.4.17-preview.1) uses a local development certificate; it is not Apple Developer ID signed or notarized.
+The guide lists the checksum for each archive. [Read the 0.4.18 release notes](docs/checkpoints/0.4.18.md).
+The [v0.4.18 developer preview](https://github.com/dumpydon/cue/releases/tag/v0.4.18-preview.1) uses a local development certificate. Apple hasn’t signed or notarized this preview.
 Follow the installation guide if macOS blocks the first launch. Do not disable system security protections.
 
 To update, quit Cue, replace the installed app, and reopen it.
@@ -40,7 +40,9 @@ If you use a local speech model, the app and the model are separate downloads.
 | If you want to… | In the floating panel |
 | --- | --- |
 | Recall a constraint or draft a response | Choose **What should I say?** to use the recent conversation. |
-| Ask about something visible | Choose **Smart assist** to include the screen and conversation, or type a more specific question. |
+| Ask about something visible | Choose **Smart assist** to take a fresh screenshot. You can include a question. |
+| Ask about a file | Use **+** or paste an image, review the preview, then press **Enter**. |
+| Ask a follow-up | Press **Enter** to send your question and any files you attached. Cue leaves the screen out. |
 | Pull decisions out of a discussion | Choose **Recap**. Saved meetings are available under **History → Recordings**. |
 | Revisit a technical answer | Open **History → Chats**, continue the thread, or copy a code block or the full answer as Markdown. |
 
@@ -48,14 +50,25 @@ For example, after a project review, ask “Which rollout decisions did we make,
 Cue can draft a reply; a draft is not a record of something you actually said.
 
 <details>
-<summary>See the development workspace</summary>
+<summary>See the chat workspace</summary>
 
 ![The neutral dark Cue chat workspace showing a sample discussion about running a beta with five teams.](docs/media/workspace-preview.webp)
 
-This is the interface in development.
-The downloadable Mac preview still has the earlier appearance. [More current workspace views and how they were captured](docs/media/README.md).
+The Mac preview includes the updated workspace. Use the sun and moon button to switch between six themes or change text size. [More workspace views](docs/media/README.md).
 
 </details>
+
+### Attach an image or PDF
+
+Choose files up to **15 MB each**. Open an image preview to inspect it, or use **×** to remove it. For a long PDF, enter a page range such as `2–4`. Cue extracts text locally and renders scanned or illustrated pages as images. A selection can include up to 40 pages per PDF, subject to a combined limit of six attached images and 96,000 characters per message.
+
+**Settings → Attachments** controls the image quality for screenshots, uploads, and rendered pages. **Balanced** is the default. Choose **Economy** for smaller images or **High detail** for fine print. The displayed sizes describe file data. Provider cost depends on the model and the input and output it processes.
+
+### Work with other Mac apps
+
+The ghost button beside the desktop pin toggles **Uncanny Presence**. It starts on and remembers your choice. To type, click a field, choose **Type in Cue**, and wait for the outline. Escape leaves the composer with its draft intact. For one-click typing and the standard Mac file picker, turn the ghost button off.
+
+To copy selected text while another app has the keyboard, right-click the selection and choose **Copy**. For keyboard navigation or multiple files in the picker, choose **Use macOS dialog**. Native dialogs can take focus.
 
 ### Shape the context
 
@@ -78,27 +91,29 @@ These are the defaults for the downloadable preview. The toolbar offers the same
 
 | Action | macOS | Windows |
 | --- | --- | --- |
-| What should I say? | `⌘ Enter` | `Ctrl Enter` |
-| Smart assist | `⌘ Shift Enter` | `Ctrl Shift Enter` |
+| Send the question and attached files | `Enter` | `Enter` |
+| Smart assist with a screenshot | `Option Shift Enter` | `Alt Shift Enter` |
+| What should I say? (in Cue) | `Shift Enter` | `Shift Enter` |
+| Insert a line break | `⌘ Enter` or `Option Enter` | `Ctrl Enter` or `Alt Enter` |
 | Show or expand Cue | `⌘ Shift /` | `Ctrl Shift /` |
 | Open Settings | `⌘ ,` | `Ctrl ,` |
 
 Drag the panel by its background and resize it from an edge. **Hide** collapses it to its toolbar.
-Change the panel’s opacity from the toolbar; change text scale with `⌘−` or `⌘+` on macOS, or `Ctrl−` or `Ctrl+` on Windows.
+Change opacity in **Settings → Appearance**. Change text size with `⌘−` or `⌘+` on macOS, or `Ctrl−` or `Ctrl+` on Windows.
 
 When a reply is still generating, **Stop** keeps the partial answer and any follow-up you have typed.
-Scroll up to read an earlier message without losing your place; **Latest answer** returns to the active response.
+Use the markers beside the conversation to jump between answers. Cue remembers your place in up to 64 chats until you quit. **Latest answer** returns to the active response.
 Use **Copy Markdown** if you need the original formatting, or **Copy code** for just one code block.
 
 ## Privacy and providers
 
-Cue stores settings, keys, threads, and recordings locally.
+Cue stores settings, keys, threads, and recordings locally. History can also include the compressed images and transcript excerpts used to answer a question.
 It has no required account or app telemetry, but **local history does not mean every request stays on the device**.
 Treat the app’s data and any backups as private; its storage is not an encrypted vault.
 
 | Action | Where the data goes |
 | --- | --- |
-| Ask a question | Your question and relevant context go to your selected chat provider. A screen-based request can include an image. |
+| Ask a question | Your question and relevant context go to your selected chat provider. This can include attachments, extracted PDF text, and a screenshot when requested. |
 | Use cloud transcription | Audio goes to the speech provider you selected in **Settings → Audio**. |
 | Use local transcription | whisper.cpp transcribes on your computer. It does not silently fall back to cloud speech. Chat and meeting summaries may still use a cloud model. |
 | Use a custom server | Requests and any credentials go to the base URL you configure. Verify the destination before entering a key. |
@@ -138,6 +153,8 @@ The packaged Mac preview already includes that runtime; select a speech model un
 | Only your voice appears | Confirm that the meeting app is producing audio. On Mac, check **Meeting audio**, Screen Recording permission, and macOS 14.4+. [Mac capture permissions](docs/macos-capture-permissions.md) |
 | Chat works, but another action fails | Check the API key, model, and credit for that action. A key that supports text chat may not support images or speech. |
 | Source startup fails with a `getPath` error | If the shell sets `ELECTRON_RUN_AS_NODE`, clear it and restart: `unset ELECTRON_RUN_AS_NODE` in a Mac/Linux shell or `Remove-Item Env:\ELECTRON_RUN_AS_NODE` in PowerShell. |
+
+To check macOS keyboard behavior on an idle, unlocked Mac, run `node_modules/.bin/electron scripts/smoke-macos-focus.cjs`. It builds a temporary app with Command Line Tools and sends test clicks and keystrokes. It requires permission to post events.
 
 For a reproducible bug, [open an issue](https://github.com/dumpydon/cue/issues) with the platform, Cue version, and steps.
 Do not include real meeting transcripts, screenshots with personal information, or provider keys.

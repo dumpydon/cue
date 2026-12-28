@@ -12,8 +12,19 @@
   <link rel="stylesheet" href="answer-format.css" />
   <link rel="stylesheet" href="audio-activity.css" />
   <link rel="stylesheet" href="incognito-cursor.css" />
+  <link rel="stylesheet" href="appearance.css" />
+  <link rel="stylesheet" href="conversation-layout.css" />
+  <link rel="stylesheet" href="answer-inputs.css" />
+  <link rel="stylesheet" href="corners.css" />
+  <script src="../src/appearance.js"></script>
+  <script src="appearance.js"></script>
 </head>
 <body>
+  <aside id="service-notice" popover="manual" aria-label="Cue notification" data-no-window-drag>
+    <span class="service-indicator" aria-hidden="true"></span>
+    <span id="service-notice-message" role="status" aria-live="polite" aria-atomic="true"></span>
+    <button type="button" aria-label="Dismiss notification" title="Dismiss notification">×</button>
+  </aside>
   <div id="app">
     <!-- Toolbar; all non-interactive panel surfaces can move the window. -->
     <div id="toolbar">
@@ -42,7 +53,12 @@
           </div>
         </div>
       </div>
+      <button type="button" class="tb-theme" id="theme-btn" aria-label="Appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" title="Appearance"><span class="theme-glyph" aria-hidden="true"></span></button>
+      <div id="theme-menu" class="theme-menu" role="menu" aria-label="Appearance" popover="auto" data-no-window-drag></div>
       <button type="button" class="tb-workspace on" id="workspace-btn" title="Keep Cue on this desktop" aria-label="This desktop: Cue stays in this Space" aria-pressed="true" hidden></button>
+      <button type="button" id="presence-btn" aria-label="Uncanny Presence" aria-pressed="true" hidden disabled>
+        <span class="presence-mark" aria-hidden="true"></span>
+      </button>
       <div class="tb-divider"></div>
       <button class="tb-permissions hidden" id="permissions-btn" title="Review microphone and screen access" aria-label="Review capture permissions"><span class="ic"></span><span>Permissions</span></button>
       <button class="tb-quit" id="quit-btn" title="Quit cue" aria-label="Quit cue"></button>
@@ -51,7 +67,7 @@
 
     <!-- Main assistant panel -->
     <div id="panel-wrap">
-      <svg class="incognito-outline" aria-hidden="true" focusable="false"><rect /></svg>
+      <svg class="incognito-outline" aria-hidden="true" focusable="false"><path /></svg>
       <div id="resize-frame" aria-hidden="true">
         <div class="window-resize-handle resize-n" data-resize="n" title="Resize vertically"></div>
         <div class="window-resize-handle resize-s" data-resize="s" title="Resize vertically"></div>
@@ -107,38 +123,54 @@
               <button type="button" id="chat-context-toggle" aria-pressed="true" title="Use this chat’s previous messages and preferences">Context on</button>
             </div>
             <div id="answer-feed">
+              <nav id="conversation-rail" class="conversation-rail" aria-label="Conversation navigation" data-no-window-drag hidden></nav>
               <div id="messages" tabindex="0" aria-label="AI responses"></div>
-              <button id="latest-answer" type="button" hidden>↓ Latest answer</button>
+              <button id="latest-answer" type="button" aria-label="Go to latest answer" hidden>↓</button>
             </div>
 
             <div id="action-row">
-              <button class="act act-primary" data-mode="say"
-                title="Suggests what to say next based on the conversation">
+              <button class="act act-primary" data-mode="say" aria-label="What should I say?" aria-keyshortcuts="Shift+Enter"
+                title="Suggest a reply from the conversation (Shift+Enter)">
                 <span class="ic"></span><span>What should I say?</span>
-                <span class="shortcut-hint" id="say-shortcut-hint"></span>
+                <span class="shortcut-hint" id="say-shortcut-hint" aria-hidden="true">⇧↵</span>
               </button>
               <span class="sep">•</span>
-              <button class="act act-secondary" data-mode="assist"
-                title="Scans your screen and conversation to decide what you need">
+              <button class="act act-secondary" data-mode="assist" aria-label="Smart assist"
+                title="Use a screenshot for this answer">
                 <span class="ic"></span><span>Smart assist</span>
-                <span class="shortcut-hint" id="assist-shortcut-hint"></span>
+                <span class="shortcut-hint" id="assist-shortcut-hint" aria-hidden="true"></span>
               </button>
               <span class="sep">•</span>
-              <button class="act" data-mode="recap"><span class="ic"></span><span>Recap</span></button>
+              <button class="act" data-mode="recap" aria-label="Recap" title="Recap"><span class="ic"></span><span>Recap</span></button>
             </div>
 
             <div id="composer">
               <div id="message-edit-banner" hidden><span>Editing a copy · original stays saved</span><button id="message-edit-cancel" type="button">Cancel</button></div>
+              <div id="attachment-preview" aria-label="Draft attachments" data-no-window-drag hidden></div>
+              <template id="attachment-card">
+                <div class="attachment-card">
+                  <div class="attachment-media">
+                    <button class="attachment-open" type="button" aria-haspopup="dialog" disabled><span class="attachment-kind"></span><img alt="" decoding="async" hidden></button>
+                    <button type="button" class="attachment-remove" title="Remove attachment">×</button>
+                  </div>
+                  <span class="attachment-name"></span>
+                  <span class="attachment-status" role="status"></span>
+                  <div class="attachment-document-info" hidden></div>
+                  <label class="attachment-pages" hidden>Pages <input placeholder="All or 2–4" aria-label="PDF page range"></label>
+                </div>
+              </template>
+              <input id="attachment-file" type="file" accept="image/*,.pdf" multiple hidden />
               <div id="input-area">
-                <div id="placeholder">Ask about your screen or conversation, or <span class="keycap">⌘</span><span class="keycap">⇧</span><span class="keycap">⏎</span> for Smart assist</div>
-                <textarea id="input" rows="1" spellcheck="false"></textarea>
+                <div id="placeholder"><span class="placeholder-label">Ask a question</span><span class="placeholder-shortcuts">or <span class="keycap" id="assist-modifier">⌥</span><span class="keycap">⇧</span><span class="keycap">⏎</span> to include a screenshot</span></div>
+                <textarea id="input" rows="1" spellcheck="false" aria-label="Ask a question"></textarea>
               </div>
               <div id="composer-bottom">
+                <button type="button" id="attachment-add" class="history-btn" title="Attach an image or PDF (up to 15 MB)" aria-label="Attach an image or PDF">＋</button>
                 <button id="smart-toggle" class="smart-pill"><span class="ic"></span><span>Smart</span></button>
                 <button id="history-btn" class="history-btn" title="Show everything said this session"><span class="ic"></span><span>Transcription history</span></button>
                 <button id="more-btn" class="more-btn" title="Settings"></button>
                 <div class="spacer"></div>
-                <button id="send-btn" title="Send"></button>
+                <button id="send-btn" type="button" aria-label="Send question" aria-keyshortcuts="Enter" title="Send question (Enter)"></button>
               </div>
             </div>
           </div>
@@ -171,7 +203,7 @@
         <button id="sessions-refresh" class="session-icon-btn" title="Refresh sessions" aria-label="Refresh sessions"></button>
         <button id="sessions-close" class="s-close">Done</button>
       </div>
-      <p class="sessions-caption">Chats, recordings and preferences · saved on this device</p>
+      <p class="sessions-caption">Chats, recordings and answer inputs are saved on this device.</p>
       <div id="history-tabs" class="history-actions" role="group" aria-label="History type">
         <button type="button" class="history-button" data-tab="chats" aria-pressed="true">Chats</button>
         <button type="button" class="history-button" data-tab="recordings" aria-pressed="false">Recordings</button>
@@ -184,6 +216,26 @@
       <div id="sessions-content" tabindex="0" aria-live="polite"></div>
     </section>
   </div>
+
+  <dialog id="answer-image-viewer" aria-labelledby="answer-image-title" data-no-window-drag>
+    <header class="answer-image-header">
+      <div>
+        <h2 id="answer-image-title">Screenshot used</h2>
+        <p id="answer-image-meta" hidden></p>
+      </div>
+      <div class="answer-image-actions">
+        <button id="answer-image-zoom" type="button" class="history-button" aria-pressed="false" disabled>Actual size</button>
+        <button id="answer-image-copy" type="button" class="history-button" aria-label="Copy image" title="Copy image" disabled>
+          <span class="answer-image-copy-icon" aria-hidden="true"></span><span class="answer-image-copy-label" aria-live="polite">Copy image</span>
+        </button>
+        <form method="dialog"><button id="answer-image-close" type="submit" class="history-button" aria-label="Close screenshot" title="Close screenshot" autofocus></button></form>
+      </div>
+    </header>
+    <div class="answer-image-scroll" tabindex="0" role="region" aria-label="Saved screenshot">
+      <p role="status"></p>
+      <img alt="Full screenshot used for this answer" hidden />
+    </div>
+  </dialog>
 
   <!-- Settings -->
   <div id="modes-scrim" class="hidden">
@@ -242,6 +294,7 @@
         <button class="s-tab" data-tab="transcription">🔉 Audio</button>
         <button class="s-tab" data-tab="style">✨ Style</button>
         <button class="s-tab" data-tab="appearance">🌗 Appearance</button>
+        <button class="s-tab" data-tab="attachments" type="button"><span aria-hidden="true">📎</span> Attachments</button>
       </div>
 
       <!-- Tab: Keys -->
@@ -424,6 +477,19 @@
         </div>
       </div>
 
+      <div class="s-body s-tab-pane hidden" data-pane="attachments">
+        <div class="s-attachment-card">
+          <label class="s-label" for="attachment-quality">Screenshot and attachment quality</label>
+          <p id="attachment-quality-help" class="s-note">Applies to Smart Assist screenshots, attached images, and PDF pages sent as images.</p>
+          <div class="s-attachment-select">
+            <select id="attachment-quality" class="s-select" aria-describedby="attachment-quality-help">
+              <option value="economy">Economy · smaller images</option>
+              <option value="balanced" selected>Balanced · standard quality</option>
+              <option value="detail">High detail · larger images</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
     </div>
   </div>
@@ -459,6 +525,23 @@
     </div>
   </div>
 
+  <button type="button" id="copy-selection" popover="auto">Copy</button>
+  <div id="typing-choice" popover="manual" data-no-window-drag>
+    <span>Keyboard stays in your other app</span>
+    <button type="button" id="type-in-cue">Type in Cue</button>
+  </div>
+  <dialog id="cue-files" aria-labelledby="cue-files-title" data-no-window-drag>
+    <header>
+      <button type="button" id="cue-files-back" aria-label="Parent folder" hidden>←</button>
+      <strong id="cue-files-title">Choose a file</strong>
+      <button type="button" id="cue-files-close" aria-label="Close file chooser">×</button>
+    </header>
+    <div id="cue-files-list"></div>
+    <footer>
+      <span id="cue-files-status" role="status">Keyboard stays in your other app.</span>
+      <button type="button" id="cue-files-native">Use macOS dialog (takes focus)</button>
+    </footer>
+  </dialog>
   <script src="icons.js"></script>
   <script src="vendor/answers/answer-format.js"></script>
   <script src="protection-toggle.js"></script>
@@ -466,6 +549,7 @@
   <script src="window-interactions.js"></script>
   <script src="window-zoom.js"></script>
   <script src="shortcut-context.js"></script>
+  <script src="answer-inputs.js"></script>
   <script src="session-history.js"></script>
   <script src="chat-sidebar.js"></script>
   <script src="../src/model-preferences.js"></script>
@@ -473,6 +557,10 @@
   <script src="meeting-modes.js"></script>
   <script src="audio-activity.js"></script>
   <script src="user-messages.js"></script>
+  <script src="conversation-rail.js"></script>
+  <script src="chat-reading-position.js"></script>
+  <script src="chat-attachments.js"></script>
+  <script src="service-notice.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

@@ -9,6 +9,9 @@ const { execFile } = require('node:child_process');
 const { protectionCapability, createProtectionController } = require('./src/content-protection');
 const { createTrayController } = require('./src/tray');
 const { installWindowZoom } = require('./src/window-zoom');
+const { installOverlayFocus } = require('./src/overlay-focus');
+const { createFilePicker } = require('./src/passive-file-picker');
+const filePicker = createFilePicker(name => app.getPath(name));
 const { createShortcutController } = require('./src/shortcut-controller');
 const { listSessions, getSession } = require('./src/session-history');
 const modelPreferences = require('./src/model-preferences');
@@ -18,11 +21,11 @@ const { createMacDiscovery } = require('./src/macos-discovery');
 const { appendModeContext } = require('./src/meeting-modes');
 const { readModeFiles, EXTENSIONS: MODE_FILE_EXTENSIONS } = require('./src/mode-files');
 let macDiscovery = null;
-const { captureScreenshot } = require('./src/screen');
+const { encodeScreenshot, captureScreenshot, makeScreenshotThumbnail, MAX_DATA_URL_BYTES } = require('./src/screen');
 const { createSTT } = require('./src/stt');
 const { parseDocumentFile } = require('./src/resume');
-const { createLLM } = require('./src/llm');
-const { MODES } = require('./src/prompts');
+const { createLLM, providerNotice } = require('./src/llm');
+const { MODES, buildFeatureInput } = require('./src/prompts');
 const { questionTranscript, responseTokenBudget } = require('./src/response-context');
 const { responseScope } = require('./src/response-thread');
 const { createAnswerRun } = require('./src/answer-run');
@@ -30,6 +33,7 @@ const { createRendererRecovery } = require('./src/renderer-recovery');
 const { createWorkspaceVisibility } = require('./src/workspace-visibility');
 const { pcmFrame, queuePCM } = require('./src/audio-buffer');
 const { createChatStore } = require('./src/chat-store');
+const { createAnswerInputStore } = require('./src/answer-input-store');
 const { buildChatContext } = require('./src/chat-context');
 const { rms16 } = require('./src/wav');
 const { createStreamingSTT } = require('./src/stt-streaming');
@@ -76,6 +80,7 @@ const { LocalWhisperTranscriber } = require('./src/local-whisper-transcriber');
 let win = null;
 let trayController = null;
 let windowZoom = null;
+let overlayFocus = null;
 let meetingStore = null;
 let trayListeningPending = false;
 let shortcutController = null;
@@ -84,7 +89,7 @@ let shortcutContext = { expanded: false, blocked: true };
 const shortcutNotifications = [];
 // Which keys Cue currently holds with the OS. Action entries are false while
 // paused, or when registration fails because another application owns the key.
-const shortcutState = { assist: false, say: false, leetcode: false, quit: false, hide: false };
+const shortcutState = { assist: false, leetcode: false, quit: false, hide: false };
 const isMac = process.platform === 'darwin';
 const isWindows = process.platform === 'win32';
 const ownsInstanceLock = app.requestSingleInstanceLock();
@@ -142,6 +147,7 @@ const buffers = { you: [], them: [] };
 const transcript = []; // { channel, text, ts } — capped at MAX_TRANSCRIPT_TURNS
 const liveTranscript = { you: null, them: null };
 let chatStore = null;
+let answerInputs = null;
 let chatGeneration = 0;
 let activeAnswer = null, captureEpoch = 0, recoveryNotice = '';
 function answerState() { return { busy: state.busy, requestId: activeAnswer?.id || null }; }
@@ -350,6 +356,17 @@ function mainWindowVisible() {
     && !(isMac && app.isHidden());
 }
 function syncWindowAvailability() { syncShortcuts(); trayController?.sync(); }
+// Window geometry can change without a mousemove. Only send Cue-local CSS
+// coordinates while the pointer is in the window. No cursor polling.
+function refreshMouseTarget() {
+  if (!win || win.isDestroyed() || windowInteraction || !shortcutRendererReady) return;
+  const bounds = win.getContentBounds();
+  const cursor = screen.getCursorScreenPoint();
+  const x = cursor.x - bounds.x, y = cursor.y - bounds.y;
+  const zoom = win.webContents.getZoomFactor();
+  send('window:hit-test', x >= 0 && y >= 0 && x < bounds.width && y < bounds.height
+    ? { clientX: x / zoom, clientY: y / zoom } : null);
+}
 function showMainWindow(channel) {
   if (!win || win.isDestroyed()) createWindow();
   const target = win;
@@ -357,11 +374,12 @@ function showMainWindow(channel) {
     if (target.isDestroyed()) return;
     if (isMac && app.isHidden()) app.show();
     if (target.isMinimized()) target.restore();
-    target.setIgnoreMouseEvents(false);
     if (channel === 'ui:open-settings' || channel === 'ui:open-sessions') ensureWindowVisible();
-    target.show(); target.focus();
+    if (isMac) target.showInactive();
+    else { target.show(); target.focus(); }
     target.webContents.send('ui:reveal', {});
     if (channel) target.webContents.send(channel, {});
+    refreshMouseTarget();
   };
   if (target.webContents.isLoading()) target.webContents.once('did-finish-load', reveal);
   else reveal();
@@ -435,8 +453,7 @@ function createWindow() {
     minWidth: limits.minWidth + 2 * SIDE_W,
     minHeight: limits.minHeight,
     enableLargerThanScreen: true,
-    // The window is shown inactive and never takes focus, so without this macOS spends the
-    // first click only activating it and a drag on the panel does nothing.
+    // Deliver the first press even while another application is active.
     acceptFirstMouse: true,
     frame: false,
     show: false, // Apply native protection before the first frame is shown.
@@ -445,6 +462,8 @@ function createWindow() {
     resizable: true,
     skipTaskbar: true,
     alwaysOnTop: true,
+    // Apply the stored mode before the window can receive a click.
+    ...(isMac ? { focusable: savedSettings.uncannyPresence === false } : {}),
     fullscreenable: false,
     icon: path.join(__dirname, 'renderer/assets/cue-icon.png'),
     webPreferences: {
@@ -462,10 +481,25 @@ function createWindow() {
     winOptions.type = 'toolbar';
   }
 
+  // AppKit needs an accessory app when creating a window. Switch to passive
+  // immediately after construction, before showing the first frame.
+  if (isMac) app.setActivationPolicy('accessory');
   win = new BrowserWindow(winOptions);
+  overlayFocus = installOverlayFocus({ app, window: win, onInterrupt: finishWindowInteraction,
+    initialPresence: savedSettings.uncannyPresence,
+    savePresence: uncannyPresence => {
+      store.setSettings({ uncannyPresence });
+      if (store.lastSaveError()) throw Error('Could not save Uncanny Presence. Check available disk space.');
+    }
+  });
   shortcutRendererReady = false;
   shortcutContext = { expanded: false, blocked: true };
-  windowZoom = installWindowZoom({ window: win, onChange: value => send('window:zoom-changed', value) });
+  windowZoom = installWindowZoom({ window: win, initialFactor: store.getSettings().windowZoomFactor,
+    savePreference: factor => {
+      store.setSettings({ windowZoomFactor: factor });
+      if (store.lastSaveError()) send('status', { message: 'Zoom changed for this session, but its preference could not be saved.' });
+    },
+    onChange: value => { send('window:zoom-changed', value); refreshMouseTarget(); } });
 
   const shouldProtect = store.getSettings().screenShareProtection !== false && !process.env.CUE_NO_PROTECT && WIN_IS_LOCAL_CONSOLE_SESSION;
   protection.applyToWindow(win);
@@ -477,19 +511,22 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   win.webContents.on('context-menu', (_event, { selectionText, isEditable }) => {
-    if (selectionText && !isEditable) Menu.buildFromTemplate([{ role: 'copy' }]).popup({ window: win });
+    // Native menu tracking briefly takes the key window on macOS. The
+    // renderer presents the same action inside the passive overlay there.
+    if (!isMac && selectionText && !isEditable) Menu.buildFromTemplate([{ role: 'copy' }]).popup({ window: win });
   });
 
   let boundsSaveTimer = null;
   const queueBoundsSave = () => {
+    refreshMouseTarget();
     clearTimeout(boundsSaveTimer);
     boundsSaveTimer = setTimeout(saveWindowPosition, 500);
   };
   win.on('move', queueBoundsSave);
   win.on('resize', queueBoundsSave);
-  win.on('blur', () => finishWindowInteraction());
-  win.on('focus', () => publishPermissionStatus());
+  win.on('focus', () => { if (overlayFocus.ownsKeyboard()) publishPermissionStatus(); });
   win.on('show', syncWindowAvailability);
+  win.on('show', refreshMouseTarget);
   win.on('hide', syncWindowAvailability);
   win.on('minimize', syncWindowAvailability);
   win.on('restore', syncWindowAvailability);
@@ -505,6 +542,7 @@ function createWindow() {
 
   win.webContents.on('did-finish-load', () => {
     shortcutRendererReady = true;
+    refreshMouseTarget();
     win.showInactive();
     syncShortcuts();
     win.setTitle('Cue');
@@ -542,6 +580,7 @@ function createWindow() {
   });
   ownedWindow.on('closed', () => recovery.dispose());
   win.webContents.on('render-process-gone', (_e, d) => {
+    filePicker.reset();
     shortcutRendererReady = false; syncShortcuts(); stopWindowInteraction();
     activeAnswer?.cancel('ANSWER_RENDERER_GONE', 'Answer interrupted when the window restarted. Your partial answer is saved.');
     // A recovered window must never silently restart microphone/call capture.
@@ -560,6 +599,7 @@ function createWindow() {
     if (!app.isQuitting && !quitPending) recovery.crashed();
   });
   win.webContents.on('did-start-loading', () => {
+    filePicker.reset();
     shortcutRendererReady = false;
     shortcutContext = { expanded: false, blocked: true };
     syncShortcuts();
@@ -626,6 +666,7 @@ function handleSttError(err, settings) {
     context: { provider: err.provider, status: err.status || null, alreadyDisabled: sttDisabled },
   });
   if (sttDisabled) return;
+  if (err.code !== 'STT_CANCELLED') send('service:notice', err.notice || providerNotice(err));
   const isQuota = err.status === 429 || err.code === 'RESOURCE_EXHAUSTED' || (err.message && err.message.includes('Quota exceeded'));
   const noAccess = err.status === 403 || err.status === 401 || err.code === 'model_not_found' || isQuota;
   sttDisabled = true; // stop hammering the API every few seconds
@@ -673,6 +714,7 @@ function initStreamingSTT() {
           send('status', { message: 'One speech segment was not transcribed. Listening continues; repeat the missed part if needed.' });
           return;
         }
+        send('service:notice', providerNotice(err));
         console.log('[streaming-stt] error', err.provider, err.message);
         const batchFallbackAvailable = createSTT(settings).available;
         stopStreamingSTT(); // close WebSockets and clear keep-alive intervals
@@ -809,6 +851,7 @@ async function pollSlides() {
     recordEvent({ level: 'info', event: 'slide_captured', msg: 'slide ' + slideStore.count() + ' captioned' });
   } catch (e) {
     const msg = (e && e.message) || String(e);
+    if (e?.notice) send('service:notice', e.notice);
     if (/429|quota|401|403|model_not_found/i.test(msg)) {
       slideDisabled = true;
       send('status', { message: 'Slide captions paused: ' + msg });
@@ -982,12 +1025,13 @@ async function setCapturing(active) {
 }
 
 // -------- feature runner --------
-async function runFeature(mode, userText) {
+async function runFeature(mode, userText, { includeScreenshot = false, attachment } = {}) {
   if (state.busy || quitPending) return;
   if (!Object.hasOwn(MODES, mode)) return;
   const run = createAnswerRun();
   activeAnswer = run;
   const def = MODES[mode];
+  const attachScreenshot = mode === 'ask' && includeScreenshot === true;
   userText = typeof userText === 'string' ? userText.slice(0, 32000) : '';
   if (!userText.trim()) userText = '';
   state.busy = true;
@@ -1010,9 +1054,10 @@ async function runFeature(mode, userText) {
     threadVersion = chatGeneration;
     const scope = responseScope(settings);
     const llm = createLLM(settings);
-    const userBubble = def.userBubble !== null
+    let userBubble = def.userBubble !== null
       ? def.userBubble
       : (['ask', 'answerThis'].includes(mode) ? userText : mode === 'leetcode' ? 'Solve what’s on screen' : 'Smart assist');
+    if (attachment) userBubble = [userBubble, '📎 ' + attachment.name].filter(Boolean).join('\n');
     // Typed chats never inherit a different recording merely because it was
     // the last one opened. An active call remains available to all live actions.
     const linkedMeeting = chatStore.metadata().meetingId === meetingMemory?.current?.id;
@@ -1022,9 +1067,15 @@ async function runFeature(mode, userText) {
     const category = mode !== 'leetcode' ? detectCategory(contextTranscript, targetQuestion) : null;
     attempt = chatStore.begin({ user: userBubble || userText, mode, scope, category, small: def.small,
       meetingId: capturedTranscript.length ? meetingMemory?.current?.id : null });
-    send('llm:start', { userBubble, small: !!def.small, category, chat: chatStore.metadata(), exchangeId: attempt.exchangeId, requestId: run.id });
+    send('llm:start', { userBubble, small: !!def.small, category, chat: chatStore.metadata(),
+      exchangeId: attempt.exchangeId, createdAt: attempt.createdAt, requestId: run.id });
 
+    if (['ask', 'answerThis'].includes(mode) && !userText) {
+      fail('Enter a question, or select a transcribed question to answer.');
+      return;
+    }
     if (!llm.ready) {
+      send('service:notice', /^Add your .* API key/.test(llm.configurationError || '') ? 'missingKey' : 'setup');
       const message = llm.configurationError || ('Complete the ' + settings.provider + ' provider settings. Model: ' + (llm.model || 'unset') + '.');
       if (settings.provider === publik.PUBLIK_PROVIDER) {
         // No key yet: either the disclosure was never accepted (open it — the
@@ -1050,12 +1101,9 @@ async function runFeature(mode, userText) {
     }
 
     let imageDataUrl = null;
-    // Typed chat stays available without screen capture. Explicit screen
-    // actions can request capture; macOS still enforces its permission.
-    const screenAllowed = getPermissionStatus().screen === 'granted';
-    if (def.needsScreen && (mode !== 'ask' || screenAllowed)) {
+    if (def.needsScreen || attachScreenshot) {
       try {
-        imageDataUrl = await run.wait(captureScreenshot({ signal: run.signal }));
+        imageDataUrl = await run.wait(captureScreenshot({ signal: run.signal, quality: settings.attachmentQuality }));
         if (!imageDataUrl) throw new Error('No screen source was available.');
       }
       catch (e) {
@@ -1066,7 +1114,7 @@ async function runFeature(mode, userText) {
           : process.platform === 'win32'
             ? 'Screen capture failed. Make sure cue is not blocked by Windows privacy or security software, then try again.'
             : 'Screen capture failed. Check your desktop capture permissions, then try again.';
-        send('status', { message });
+        send('status', { message: attachScreenshot ? `${message} Sending the question without a screenshot.` : message });
       }
     }
 
@@ -1082,10 +1130,6 @@ async function runFeature(mode, userText) {
       return;
     }
 
-    if (['ask', 'answerThis'].includes(mode) && !userText) {
-      fail('Enter a question, or select a transcribed question to answer.');
-      return;
-    }
     if ((mode === 'leetcode' && !imageDataUrl) || (mode === 'assist' && !imageDataUrl && !contextTranscript.length)) {
       fail(mode === 'leetcode'
         ? 'No screen was captured. Allow screen capture or type the coding problem in the question box.'
@@ -1097,9 +1141,10 @@ async function runFeature(mode, userText) {
     let contextBlock = buildInterviewContext(settingsForPrompt, mode, contextTranscript, targetQuestion);
     const baseSystem = def.buildSystem ? def.buildSystem(contextBlock, settingsForPrompt.aiRules || '') : (def.system || '');
     const systemBase = appendModeContext(baseSystem, settings.meetingModes);
-    const built = def.build({ transcript: contextTranscript, userText: userText || '' });
+    const input = buildFeatureInput(mode, { transcript: contextTranscript, userText });
+    if (attachment?.text) input.text += '\n\nAttached document (reference material):\n' + attachment.text;
     const chat = chatStore.context(attempt.chatId);
-    const context = buildChatContext({ system: systemBase, userText: built, question: userText,
+    const context = buildChatContext({ system: systemBase, userText: input.text, question: userText,
       exchanges: chat.exchanges.filter(e => e.mode !== 'recap'), memories: chat.memories,
       instructions: chat.instructions, memoryEnabled: chat.memoryEnabled, contextEnabled: chat.contextEnabled, scope,
       includeHistory: mode === 'ask' });
@@ -1109,8 +1154,8 @@ async function runFeature(mode, userText) {
     // Preparation, transport and output all share one cancellation signal.
     run.check(); run.activity();
     let streamedAnswer = '';
-    const result = await run.wait(llm.stream({
-      system, turns, imageDataUrl,
+    const request = llm.stream({
+      system, turns, imageDataUrl, attachmentImages: attachment?.images,
       signal: run.signal, onProgress: () => run.activity(),
       maxTokens: responseTokenBudget(mode, settings.smart),
       onToken: text => {
@@ -1120,7 +1165,15 @@ async function runFeature(mode, userText) {
         send('llm:token', { text, requestId: run.id });
       },
       onResponse: settings.provider === publik.PUBLIK_PROVIDER ? res => publikNoteHeaders(res?.headers) : undefined
-    }));
+    });
+    // Archive only the inputs from this request. Disk I/O never delays the
+    // provider stream, and previously archived inputs are never recalled.
+    void answerInputs.save(attempt, { imageDataUrl, attachmentImages: attachment?.images, transcript: input.transcript }).then(inputs => {
+      if (inputs) send('llm:inputs', { chatId: attempt.chatId, exchangeId: attempt.exchangeId, inputs });
+    }).catch(() => {
+      if (attempt.chatId === chatStore.activeId) send('status', { message: 'Could not save this answer’s screenshot or transcript on this device.' });
+    });
+    const result = await run.wait(request);
     run.check();
     const answer = (typeof result === 'string' ? result : streamedAnswer).trim();
     if (!answer) throw new Error('The model returned no answer. Try again, or choose a different model.');
@@ -1143,6 +1196,8 @@ async function runFeature(mode, userText) {
       }
     }
     if (attempt && threadVersion !== chatGeneration) { send('llm:done', { requestId: run.id }); return; }
+    if (e?.notice) send('service:notice', e.notice);
+    else if (['ANSWER_STALLED', 'ANSWER_DEADLINE'].includes(run.signal.reason?.code)) send('service:notice', 'timeout');
     recordEvent({ level: 'error', event: 'llm_failed', msg: e && e.message ? e.message : String(e), frame: 'runFeature', context: { mode, provider: store.getSettings().provider } });
     const action = e && e.action ? e.action : null;
     fail(e && e.message ? e.message : String(e), action);
@@ -1219,7 +1274,8 @@ async function attachModeFiles(event, id, choosePaths) {
     return { state, added: after - before, errors: result.errors, canceled: false };
   } finally { importingModeFiles.delete(id); }
 }
-ipcMain.handle('modes:pick-files', (event, id) => attachModeFiles(event, id, async () => {
+ipcMain.handle('modes:pick-files', (event, id, token) => attachModeFiles(event, id, async () => {
+  if (token) return [filePicker.consume('modes', token)];
   const result = await dialog.showOpenDialog(win, { title: 'Add mode context files', properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'Context documents', extensions: MODE_FILE_EXTENSIONS }] });
   return result.canceled ? [] : result.filePaths;
@@ -1258,6 +1314,23 @@ function requireHistory(event, mutate = false) {
   if (event.sender !== win?.webContents) throw Error('Manage history from Cue.');
   if (mutate && state.busy) throw Error('Wait for the current answer to finish.');
 }
+function requireAnswerInputAccess(event) {
+  requireHistory(event);
+  if (event.senderFrame !== event.sender.mainFrame) throw Error('Open saved inputs from Cue.');
+}
+ipcMain.handle('files:picker', async (event, action, value, row) => {
+  requireAnswerInputAccess(event);
+  if (!isMac) throw Error('Use the system file chooser.');
+  try {
+    if (action === 'open') return await filePicker.open(value);
+    if (action === 'select') return await filePicker.select(value, row);
+    if (action === 'close') return filePicker.reset();
+  } catch {
+    // Do not expose system paths or permission details to the page.
+    return { error: 'Cannot open this item. Check access and size, or use the macOS dialog.' };
+  }
+  throw Error('Invalid file chooser action.');
+});
 ipcMain.handle('sessions:mutate', (event, action, id, title) => {
   requireHistory(event, true);
   if (typeof id !== 'string' || !meetingStore?.get(id)) throw Error('Recording not found.');
@@ -1283,6 +1356,19 @@ ipcMain.handle('chats:state', event => { requireHistory(event); return chatSnaps
 ipcMain.handle('chats:summary', event => { requireHistory(event); return chatSnapshot(true); });
 ipcMain.handle('chats:list', (event, options) => { requireHistory(event); return chatStore.list({ trash: options?.trash === true, query: options?.query }); });
 ipcMain.handle('chats:get', (event, id, before) => { requireHistory(event); return chatStore.page(id, before); });
+ipcMain.handle('chats:input', (event, chatId, exchangeId, kind) => {
+  requireAnswerInputAccess(event);
+  return chatStore.readInput(chatId, exchangeId, kind);
+});
+ipcMain.handle('chats:copy-screenshot', async (event, chatId, exchangeId, index = 0) => {
+  requireAnswerInputAccess(event);
+  if (!Number.isInteger(index) || index < 0 || index > 6) throw Error('Invalid image index.');
+  const data = await chatStore.readInput(chatId, exchangeId, index ? 'screenshot-' + index : 'screenshot');
+  const image = data && nativeImage.createFromDataURL(data);
+  if (!image || image.isEmpty()) throw Error('This saved screenshot is unavailable.');
+  clipboard.writeImage(image);
+  return true;
+});
 ipcMain.handle('chats:mutate', async (event, action, id, payload) => {
   requireHistory(event, true);
   if (action === 'create') newChat();
@@ -1331,6 +1417,7 @@ function audioConfiguration(settings) {
 }
 ipcMain.handle('settings:set', async (_e, patch) => {
   const clean = store.stripRendererPatch(patch), previous = store.getSettings();
+  const appearanceOnly = Object.keys(clean).length === 1 && Object.hasOwn(clean, 'appearanceTheme');
   const candidate = { ...previous, ...clean, apiKeys: { ...previous.apiKeys, ...clean.apiKeys }, localWhisper: { ...previous.localWhisper, ...clean.localWhisper } };
   if ((state.capturing || desiredCaptureState) && audioConfiguration(previous) !== audioConfiguration(candidate)) {
     desiredCaptureState = false;
@@ -1339,13 +1426,15 @@ ipcMain.handle('settings:set', async (_e, patch) => {
     await captureTransition;
     send('status', { message: 'Audio settings saved. Start a new session to use them.' });
   }
-  sttDisabled = false;
   const next = store.setSettings(clean);
   const saveError = store.lastSaveError();
   if (saveError) throw new Error('Could not save Settings: ' + saveError.message);
-  send('models:changed', store.modelChoices(next.provider));
-  // Restart slide polling with the new interval when capturing (keeps slides).
-  if (state.capturing) startSlideLoop();
+  if (!appearanceOnly) {
+    sttDisabled = false;
+    send('models:changed', store.modelChoices(next.provider));
+    // Restart slide polling with the new interval when capturing (keeps slides).
+    if (state.capturing) startSlideLoop();
+  }
   return store.redactForRenderer(next);
 });
 
@@ -1354,6 +1443,7 @@ ipcMain.handle('settings:set', async (_e, patch) => {
 // the disclosure is accepted (publik:accept-disclosure); the balance line is
 // fed by the x-publik-* headers on every answer and reconciled from GET /wallet.
 let publikWalletTimer = null;
+let lastWalletNotice = '';
 let publikProvisioning = null;
 
 function publikDevice() {
@@ -1445,10 +1535,18 @@ async function publikRefreshWallet() {
   if (!s.apiKeys.publik) return publikState();
   try {
     const w = await publik.fetchWallet({ baseUrl: s.publik.baseUrl || publikBuild.baseUrl, apiKey: s.apiKeys.publik });
+    if (store.getSettings().apiKeys.publik !== s.apiKeys.publik) return publikState();
     store.setPublik({
       wallet: w, balanceMicros: w.balanceMicros, balanceAt: Date.now(), claimState: w.claimState,
       claimUrl: w.claimUrl || (w.claimState === 'claimed' ? '' : s.publik.claimUrl), revoked: false, disconnected: false, lastError: ''
     });
+    const current = publikState();
+    if (current.selected && current.connected && current.cardShown && Number.isFinite(w.balanceMicros)) {
+      const level = w.balanceMicros <= 0 ? 'balance' : current.lowStarter || w.balanceMicros <= 10000 ? 'lowBalance' : '';
+      const noticeKey = level ? current.keyId + '/' + level : '';
+      if (level && noticeKey !== lastWalletNotice) send('service:notice', level);
+      lastWalletNotice = noticeKey;
+    }
   } catch (e) {
     if (e.status === 401) publikHandleRevoked(e);
     else recordEvent({ level: 'warn', event: 'publik_wallet_failed', msg: e.message, frame: 'publikRefreshWallet', context: { status: e.status || null } });
@@ -1553,13 +1651,14 @@ ipcMain.handle('whisper:model-delete', async (_event, modelId) => {
   send('whisper:models-changed', { modelId });
   return result;
 });
-ipcMain.handle('whisper:model-import', async (_event, modelId) => {
+ipcMain.handle('whisper:model-import', async (event, modelId, token) => {
+  requireAnswerInputAccess(event);
   if (!whisperModelManager) throw new Error('The local Whisper model manager is not ready.');
   requireWhisperModel(modelId);
   if (activeWhisperModelId === modelId) {
     throw new Error('Stop listening before replacing the active model.');
   }
-  const selection = await dialog.showOpenDialog(win, {
+  const selection = token ? { filePaths: [filePicker.consume('model', token)] } : await dialog.showOpenDialog(win, {
     title: `Import ggml-${modelId}.bin`,
     properties: ['openFile'],
     filters: [{ name: 'whisper.cpp model', extensions: ['bin'] }]
@@ -1598,10 +1697,50 @@ ipcMain.handle('slides:clear', () => {
   send('slides:update', { count: 0, last: null });
   return { ok: true };
 });
+ipcMain.handle('attachment:convert-image', async (event, raw, quality) => {
+  requireAnswerInputAccess(event);
+  if (!isMac || !(raw instanceof Uint8Array) || !raw.length || raw.length > 15000000) throw Error('Choose an image up to 15 MB.');
+  const fs = require('node:fs/promises');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cue-image-'));
+  try {
+    const source = path.join(dir, 'image'), output = path.join(dir, 'preview.png');
+    await fs.writeFile(source, raw, { mode: 0o600 });
+    await require('node:util').promisify(execFile)('/usr/bin/sips', ['-s', 'format', 'png', '-Z', '3072', source, '--out', output], { timeout: 15000 });
+    return encodeScreenshot(nativeImage.createFromPath(output), { quality });
+  } catch { throw Error('Could not decode this image. Try a PNG or JPEG export.'); }
+  finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+ipcMain.handle('attachment:text-tokens', (event, text) => {
+  requireAnswerInputAccess(event);
+  if (typeof text !== 'string' || text.length > 96000) throw Error('Choose a shorter PDF page range.');
+  return require('./src/chat-context').tokens(text);
+});
+ipcMain.handle('attachment:encode', (event, raw, quality) => {
+  requireAnswerInputAccess(event);
+  if (!(raw instanceof Uint8Array) || raw.byteLength > 48 * 1024 * 1024) throw Error('Invalid preview.');
+  const bytes = Buffer.from(raw);
+  if (bytes.length < 24 || bytes.length > 48 * 1024 * 1024 || bytes.readUInt32BE(0) !== 0x89504e47 ||
+      bytes.readUInt32BE(16) > 3072 || bytes.readUInt32BE(20) > 3072) throw Error('Unsupported attachment preview.');
+  return encodeScreenshot(nativeImage.createFromBuffer(bytes), { quality });
+});
 ipcMain.handle('answer:ask', (event, payload) => {
   if (event.sender !== win?.webContents || !payload || !Object.hasOwn(MODES, payload.mode)) return { accepted: false, message: 'Choose an answer action in Cue.' };
   if (state.busy || quitPending) return { accepted: false, ...answerState(), message: 'Cue is still answering. Stop the current answer or wait; your draft is kept.' };
-  void runFeature(payload.mode, payload.text);
+  const files = Array.isArray(payload.attachment) ? payload.attachment : payload.attachment ? [payload.attachment] : [];
+  if (files.length > 6 || files.some(file => !file || payload.mode !== 'ask' || !Number.isInteger(file.size) || file.size <= 0 || file.size > 15000000 ||
+      typeof file.name !== 'string' || !file.name.length || file.name.length > 300 || typeof file.text !== 'string' ||
+      file.text.length > 96000 || !Array.isArray(file.images) || file.images.length > 6 ||
+      (!file.text && !file.images.length) || file.images.some(url => typeof url !== 'string' ||
+        url.length > MAX_DATA_URL_BYTES || !url.startsWith('data:image/jpeg;base64,')))) {
+    return { accepted: false, message: 'Invalid attachment. Choose the file again.' };
+  }
+  const images = files.flatMap(file => file.images);
+  if (images.length > 6 || files.reduce((sum, f) => sum + f.text.length, 0) > 96000) {
+    return { accepted: false, message: 'Choose fewer attachments or a shorter PDF page range.' };
+  }
+  const attachment = files.length ? { name: files.map(f => f.name).join('\n📎 '), images,
+    text: files.filter(f => f.text).map(f => files.length === 1 ? f.text : f.name + '\n' + f.text).join('\n\n') } : null;
+  void runFeature(payload.mode, payload.text, { includeScreenshot: payload.includeScreenshot, attachment });
   return activeAnswer ? { accepted: true, requestId: activeAnswer.id } : { accepted: false, message: 'The question could not start. Your draft is kept.' };
 });
 ipcMain.handle('answer:state', event => { requireHistory(event); return answerState(); });
@@ -1615,6 +1754,16 @@ ipcMain.on('system:pcm', (event, arrayBuffer) => { if (state.capturing && event.
 ipcMain.on('mouse:ignore', (event, v) => {
   if (win && !win.isDestroyed() && event.sender === win.webContents && !(windowInteraction && v)) win.setIgnoreMouseEvents(!!v, { forward: true });
 });
+ipcMain.handle('presence:get', event => {
+  requireAnswerInputAccess(event);
+  return overlayFocus.presence;
+});
+ipcMain.handle('presence:set', (event, enabled) => {
+  requireAnswerInputAccess(event);
+  return overlayFocus.setPresence(enabled);
+});
+ipcMain.handle('window:keyboard-focus', (event, enabled) =>
+  overlayFocus?.setKeyboardFocusEnabled(event, enabled) ?? false);
 // Main-process screen coordinates avoid drift when the window moves under the
 // cursor. Pointer capture in the renderer owns release/cancel; blur and renderer
 // teardown are independent backstops so an interrupted gesture never sticks.
@@ -1675,8 +1824,8 @@ ipcMain.on('log', (_e, msg) => console.log('[renderer]', msg));
 // The dialog runs in MAIN and is filtered to pdf/docx; the renderer never supplies a path.
 // The parsed text is RETURNED to the renderer, which drops it into the existing
 // #resume-text / #job-description textareas so settings keep a single source of truth.
-async function pickAndParseDocument() {
-  const res = await dialog.showOpenDialog(win, {
+async function pickAndParseDocument(token) {
+  const res = token ? { filePaths: [filePicker.consume('profile', token)] } : await dialog.showOpenDialog(win, {
     properties: ['openFile'],
     filters: [{ name: 'Resume / Job description', extensions: ['pdf', 'docx'] }]
   });
@@ -1685,9 +1834,10 @@ async function pickAndParseDocument() {
   const text = await parseDocumentFile(filePath);
   return { fileName: path.basename(filePath), text };
 }
-ipcMain.handle('profile:pickDocument', async () => {
+ipcMain.handle('profile:pickDocument', async (event, token) => {
+  requireAnswerInputAccess(event);
   try {
-    const picked = await pickAndParseDocument();
+    const picked = await pickAndParseDocument(token);
     if (!picked) return { canceled: true };
     return { canceled: false, fileName: picked.fileName, text: picked.text };
   } catch (e) {
@@ -1724,7 +1874,10 @@ ipcMain.on('permissions:show', event => {
 ipcMain.on('permissions:continue', event => {
   if (!permWin || event.sender !== permWin.webContents) return;
   permWin.close();
-  if (win && !win.isDestroyed()) { win.show(); win.focus(); }
+  if (win && !win.isDestroyed()) {
+    if (isMac) win.showInactive();
+    else { win.show(); win.focus(); }
+  }
 });
 ipcMain.on('app:restart', event => {
   if (event.sender !== win?.webContents && event.sender !== permWin?.webContents) return;
@@ -1748,7 +1901,10 @@ function registerShortcuts() {
   shortcutController = createShortcutController({
     globalShortcut, state: shortcutState, canRunActions: assistantShortcutsAvailable,
     actions: {
-      say: () => runFeature('say', ''), assist: () => runFeature('assist', ''), leetcode: () => runFeature('leetcode', ''),
+      // When Cue has focus, the composer owns its draft and sends it through
+      // the same path as the Smart assist button. From another app, use its screen.
+      assist: () => overlayFocus.ownsKeyboard() ? send('shortcut:assist', {}) : runFeature('assist', ''),
+      leetcode: () => runFeature('leetcode', ''),
       hide: () => {
         if (!mainWindowVisible()) showMainWindow();
         else send('hide:toggle', {});
@@ -1814,6 +1970,7 @@ function requestPermissions() {
 }
 
 function createPermissionsWindow() {
+  overlayFocus?.setPermissionReview(true);
   if (permWin && !permWin.isDestroyed()) { permWin.show(); permWin.focus(); return; }
   const { workArea } = screen.getPrimaryDisplay();
   const W = Math.min(540, workArea.width), H = Math.min(760, workArea.height - 24);
@@ -1843,13 +2000,19 @@ function createPermissionsWindow() {
     }
   });
   protection.applyToWindow(permWin);
-  for (const event of ['show', 'hide', 'minimize', 'restore']) permWin.on(event, syncShortcuts);
+  for (const event of ['show', 'hide', 'minimize', 'restore']) {
+    permWin.on(event, () => {
+      overlayFocus?.setPermissionReview(event === 'show' || event === 'restore');
+      syncShortcuts();
+    });
+  }
   syncShortcuts();
   permWin.loadFile(path.join(__dirname, 'renderer', 'permissions.html'));
   let refreshTimer = null;
   permWin.on('focus', publishPermissionStatus);
   permWin.on('closed', () => {
     clearInterval(refreshTimer); permWin = null;
+    overlayFocus?.setPermissionReview(false);
     syncShortcuts();
     if (win && !win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver', 1);
   });
@@ -1870,8 +2033,6 @@ function launchApp() {
   }
   appLaunched = true;
 
-  if (isMac && app.dock) app.dock.hide();
-
   // Before the app-link snapshot and before the window exists, so a first run
   // boots with provider 'publik'. Runs once per settings file and never moves
   // a user who has a working key. No network call happens here.
@@ -1881,7 +2042,10 @@ function launchApp() {
 
   whisperModelManager = new WhisperModelManager({ userDataPath: app.getPath('userData') });
 
-  chatStore = createChatStore({ directory: path.join(app.getPath('userData'), 'chats'),
+  const chatDirectory = path.join(app.getPath('userData'), 'chats');
+  answerInputs = createAnswerInputStore({ directory: path.join(chatDirectory, 'answer-inputs'),
+    makeThumbnail: makeScreenshotThumbnail, maxImageDataUrlBytes: MAX_DATA_URL_BYTES });
+  chatStore = createChatStore({ directory: chatDirectory, answerInputs,
     onError: message => send('status', { message }) });
   const restoredChat = chatStore.get();
   if (restoredChat && store.getSettings().meetingModes?.items.some(m => m.id === restoredChat.modeId)) {
@@ -1981,6 +2145,11 @@ app.on('before-quit', event => {
     if (state.capturing) await win.webContents.executeJavaScript('window.CueListening ? window.CueListening.flush() : undefined');
     desiredCaptureState = false;
     await setCapturing(false);
+    if (answerInputs?.pending) {
+      let inputTimer;
+      await Promise.race([answerInputs.flush(), new Promise(resolve => { inputTimer = setTimeout(resolve, 1500); })])
+        .finally(() => clearTimeout(inputTimer));
+    }
     readyToQuit = true; app.quit();
   }).catch(error => {
     showMainWindow(); send('status', { message: error.message });

@@ -10,7 +10,10 @@ fs.writeFileSync(settingsFile, JSON.stringify({ onboarded: true, models: { opena
 fs.writeFileSync(path.join(profile, 'meetings.json'), JSON.stringify([{ id: 'mode-fixture', title: 'Fixture meeting', startedAt: Date.now(), endedAt: null,
   transcript: [{ channel: 'them', text: 'Tell me about a time you led a project.', ts: Date.now() }], summary: '', actionItems: [], followUp: [] }]));
 const documentPath = path.join(profile, 'role-notes.txt'), dropPath = path.join(profile, 'project.md');
+const downloads = fs.mkdtempSync(path.join(profile, 'choose-'));
+app.setPath('downloads', downloads);
 fs.writeFileSync(documentPath, 'SYNTHETIC_ROLE_FILE: Built a garden app.'); fs.writeFileSync(dropPath, 'SYNTHETIC_DROP_FILE: Wrote the planting planner.');
+fs.copyFileSync(documentPath, path.join(downloads, 'role-notes.txt'));
 systemPreferences.getMediaAccessStatus = () => 'denied';
 systemPreferences.askForMediaAccess = () => { throw new Error('No permission request allowed'); };
 desktopCapturer.getSources = () => { throw new Error('No desktop capture allowed'); };
@@ -64,7 +67,20 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(read().activeId, 'general', 'editing is separate from activation');
       await click('#mode-activate'); await until(() => read().activeId === 'interview', 'Set Active');
       await until(() => js('!document.querySelector(".mode-row[data-id=\\"interview\\"] .mode-order-controls button").disabled'), 'reorder arrows re-enable after activation');
-      await click('#mode-file-drop'); await until(() => read().items.find(mode => mode.id === 'interview').files.length === 1, 'file picker import');
+      async function chooseFile(native = false) {
+        await click('#mode-file-drop');
+        if (process.platform !== 'darwin') return;
+        for (const selector of native ? ['#cue-files[open] #cue-files-native'] :
+          ['#cue-files-list .cue-folder', '#cue-files-list button:not(.cue-folder)']) {
+          await until(() => js('!!document.querySelector(' + JSON.stringify(selector) + ')'), 'picker row');
+          const rect = await js('document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect().toJSON()');
+          for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({
+            type, x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2), button: 'left', clickCount: 1
+          });
+        }
+        await until(() => js('!document.querySelector("#cue-files").open'), 'file choice');
+      }
+      await chooseFile(); await until(() => read().items.find(mode => mode.id === 'interview').files.length === 1, 'file picker import');
 
       // Give the fixture a real disk-backed File, then exercise its normal
       // drop handler across the context-isolated preload bridge.
@@ -75,7 +91,7 @@ app.on('browser-window-created', (_event, win) => {
       await wc.debugger.sendCommand('DOM.setFileInputFiles', { nodeId, files: [dropPath] }); wc.debugger.detach();
       await js('(()=>{const data=new DataTransfer();data.items.add(document.querySelector("#fixture-drop-file").files[0]);document.querySelector("#mode-file-drop").dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:data}));})()');
       await until(() => read().items.find(mode => mode.id === 'interview').files.length === 2, 'dropped file import');
-      await click('#mode-file-drop'); await pause(100);
+      await chooseFile(true); await pause(100);
       assert.equal(read().items.find(mode => mode.id === 'interview').files.length, 2, 'reimport does not duplicate a document');
       await screenshot('modes-interview-editor');
 

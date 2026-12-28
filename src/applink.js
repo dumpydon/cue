@@ -57,12 +57,9 @@ function askInWindow(win, copy, scope) {
     ipcMain.on('applink:consent-response', onResponse);
     win.once('closed', onClosed);
 
-    // cue deliberately never steals focus — except here. A question about who
-    // may read your screen activity is the one thing that should interrupt.
-    if (!win.isVisible()) win.show();
-    app.focus({ steal: true });
-    win.focus();
-
+    // Another program can initiate this request while the user is typing.
+    // Show the question without redirecting keystrokes to a consent button.
+    if (!win.isVisible()) win.showInactive();
     win.webContents.send('applink:consent-request', { id, scope, ...copy });
   });
 }
@@ -74,9 +71,8 @@ async function requestConsent(request, deps) {
 
   if (win && !win.isDestroyed()) return askInWindow(win, copy, request.scope);
 
-  // No window to ask in — during startup, or after the renderer died. Activate
-  // first for the same reason as above, or this panel is equally unclickable.
-  app.focus({ steal: true });
+  // During startup or after renderer teardown, retain the native prompt
+  // with denial as the default. Don't force application activation.
   const { response } = await dialog.showMessageBox({
     type: 'question',
     buttons: ['Don’t allow', copy.allowLabel],

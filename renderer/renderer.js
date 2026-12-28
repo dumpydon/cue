@@ -5,6 +5,7 @@
   const $ = (s) => document.querySelector(s);
   const isWindows = cue.platform === 'win32';
   const isMac = cue.platform === 'darwin';
+  const optionHint = isMac ? '⌥' : 'Alt';
   let captureActive = false;
   const audioActivity = window.CueAudioActivity.install({ element: $('#audio-activity'), icon });
   const shortcutContext = window.CueShortcutContext.install({ cue });
@@ -12,6 +13,29 @@
     onError: message => showStatus(message) });
   window.CueAnswerFormat.installCopy({ document, copyText: text => cue.copyAnswerText(text),
     onError: message => showStatus(message) });
+
+  if (isMac) {
+    const copy = $('#copy-selection');
+    const dismiss = () => { if (copy.matches(':popover-open')) copy.hidePopover(); };
+    document.addEventListener('contextmenu', event => {
+      dismiss();
+      if (event.target.closest('input, textarea, [contenteditable]') || window.getSelection().isCollapsed) return;
+      event.preventDefault();
+      copy.showPopover();
+      copy.style.left = Math.max(0, Math.min(event.clientX, innerWidth - copy.offsetWidth)) + 'px';
+      copy.style.top = Math.max(0, Math.min(event.clientY, innerHeight - copy.offsetHeight)) + 'px';
+    });
+    copy.addEventListener('mousedown', event => event.preventDefault()); // Preserve the selection.
+    copy.addEventListener('click', async () => {
+      const text = window.getSelection().toString();
+      dismiss();
+      if (!text) return;
+      try { await cue.copyAnswerText(text); }
+      catch { showStatus('Could not copy the selected text. Try again.'); }
+    });
+    window.addEventListener('resize', dismiss);
+    document.addEventListener('scroll', dismiss, { capture: true, passive: true });
+  }
 
   // Exiting must work before settings or provider setup has completed.
   const quitButton = $('#quit-btn');
@@ -31,6 +55,19 @@
       if (!width || !height) continue;
       const radius = parseFloat(getComputedStyle(svg.parentElement).borderTopLeftRadius) || 0;
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      const path = svg.querySelector('path');
+      if (path) {
+        const x = offset, y = offset, right = width - x, bottom = height - y;
+        const r = Math.max(0, Math.min(radius - offset, right / 2, bottom / 2));
+        // Match the continuous-surface mask. Coincident control points at
+        // each corner let curvature start and end at zero on the straight edge.
+        path.setAttribute('d', `M ${x+r} ${y} H ${right-r}` +
+          ` C ${right} ${y} ${right} ${y} ${right} ${y+r} V ${bottom-r}` +
+          ` C ${right} ${bottom} ${right} ${bottom} ${right-r} ${bottom} H ${x+r}` +
+          ` C ${x} ${bottom} ${x} ${bottom} ${x} ${bottom-r} V ${y+r}` +
+          ` C ${x} ${y} ${x} ${y} ${x+r} ${y} Z`);
+        continue;
+      }
       const rect = svg.querySelector('rect');
       const geometry = { x: offset, y: offset, width: Math.max(0, width - 2 * offset),
         height: Math.max(0, height - 2 * offset), rx: Math.max(0, Math.min(radius, width / 2, height / 2) - offset) };
@@ -74,7 +111,12 @@
     $('#permissions-btn').title = ready ? 'Capture access is ready' : 'Review capture access. If already enabled in macOS, restart Cue.';
   }
   cue.on('permissions:changed', updatePermissionState);
-  document.querySelector('.act[data-mode="assist"] .ic').innerHTML = icon('monitor', { size: 16 });
+  const assistButton = $('.act[data-mode="assist"]');
+  assistButton.querySelector('.ic').innerHTML = icon('monitor', { size: 16 });
+  assistButton.title = `Use a screenshot for this answer (${isMac ? 'Option' : 'Alt'}+Shift+Enter)`;
+  assistButton.setAttribute('aria-keyshortcuts', 'Alt+Shift+Enter');
+  $('#assist-shortcut-hint').textContent = isMac ? '⌥⇧↵' : 'Alt+Shift+↵';
+  $('#assist-modifier').textContent = optionHint;
   document.querySelector('.act[data-mode="say"] .ic').innerHTML = icon('wand-sparkles', { size: 16 });
   document.querySelector('.act[data-mode="recap"] .ic').innerHTML = icon('refresh-cw', { size: 16 });
   $('#smart-toggle .ic').innerHTML = icon('zap', { size: 14 });
@@ -100,6 +142,9 @@
 
   // ---- state -------------------------------------------------------------
   let settings = null;
+  const appearanceUI = window.CueAppearance.install({ button: $('#theme-btn'), menu: $('#theme-menu'),
+    save: async appearanceTheme => { settings = await cue.settingsSet({ appearanceTheme }); },
+    onError: message => showStatus(message) });
   let modeUI = null;
   // Redacted view of the publik API state (never the key), from main via
   // cue.publikState() at boot and the publik:state push thereafter.
@@ -118,19 +163,34 @@
   const chatDrafts = new Map();
 
   const messages = $('#messages');
+  window.CueConversationRail.install({ container: messages, rail: $('#conversation-rail') });
+  const answerInputUI = window.CueAnswerInputs.install({ cue, document, icon, onOpen: () => setIgnore(false) });
+  const attachments = window.CueChatAttachments.install({ cue, quality: () => settings?.attachmentQuality || 'balanced', showStatus, openImage: answerInputUI.preview });
   const userMessages = window.CueUserMessages.install({ container: messages,
     copyText: text => cue.copyAnswerText(text), onEdit: text => editSentMessage(text), canEdit: () => !busy,
     onError: message => showStatus(message) });
   const latestAnswer = $('#latest-answer');
   const nearLatestAnswer = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 72;
   const updateLatestAnswer = () => { latestAnswer.hidden = nearLatestAnswer(); };
-  messages.addEventListener('scroll', updateLatestAnswer, { passive: true });
-  messages.addEventListener('click', () => requestAnimationFrame(updateLatestAnswer)); // Code wrapping can change the scrollable height.
-  new ResizeObserver(updateLatestAnswer).observe(messages);
+  const reading = window.CueChatReadingPosition.create(messages);
+  function rememberReading() {
+    const follow = nearLatestAnswer();
+    reading.remember(activeChat?.id, earlierOffset, follow);
+    latestAnswer.hidden = follow;
+  }
+  function restoreReading() {
+    reading.restore(activeChat?.id, earlierOffset);
+    updateLatestAnswer();
+  }
+  messages.addEventListener('scroll', rememberReading, { passive: true });
+  // Expanding a prompt can move the bottom without firing a scroll event.
+  // Record the newly visible exchange before any resize restores its anchor.
+  messages.addEventListener('click', () => requestAnimationFrame(rememberReading));
+  new ResizeObserver(restoreReading).observe(messages);
   latestAnswer.addEventListener('click', () => {
     messages.scrollTop = messages.scrollHeight;
     messages.focus({ preventScroll: true });
-    updateLatestAnswer();
+    rememberReading();
   });
 
   let answerRenderTimer = null;
@@ -159,6 +219,7 @@
       actions.append(button);
     }
     element.after(actions);
+    if (!element.isConnected) return; // Saved groups are positioned together after layout.
     if (nearLatestAnswer()) messages.scrollTop = messages.scrollHeight;
     updateLatestAnswer();
   }
@@ -170,7 +231,6 @@
     try {
       const result = await cue.resetAnswerThread();
       if (!result.ok) { showToast(result.message, 3500); return; }
-      input.focus();
       showToast('New chat. Your previous conversation is saved in History.', 2600);
     } catch { showToast('Could not start a new thread. Try again.', 3500); }
   });
@@ -200,10 +260,17 @@
     } catch (error) { showToast(error.message || 'Could not save the chat context setting.', 3500); }
     finally { button.disabled = !activeChat; }
   });
-  function savedGroup(exchange) {
-    const group = document.createElement('div'); group.className = 'response-group'; group.dataset.exchangeId = exchange.id;
+  function exchangeGroup(id, createdAt) {
+    const group = document.createElement('div'); group.className = 'response-group';
+    if (id) group.dataset.exchangeId = id;
     const sep = document.createElement('div'); sep.className = 'response-sep';
-    sep.textContent = new Date(exchange.createdAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }); group.append(sep);
+    sep.append(window.CueAnswerInputs.timestamp(createdAt)); group.append(sep);
+    return group;
+  }
+  function savedGroup(chatId, exchange) {
+    const group = exchangeGroup(exchange.id, exchange.createdAt);
+    const sources = answerInputUI.create(chatId, exchange);
+    if (sources) group.append(sources);
     group.append(userMessages.create(exchange.user));
     if (exchange.assistant) {
       const answer = document.createElement('div'); answer.className = 'ai-text answer-content' + (exchange.small ? ' small' : '');
@@ -221,20 +288,38 @@
     messages.querySelector('.history-load-earlier')?.remove();
     if (!earlierOffset || !activeChat) return;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'history-button history-load-earlier'; button.textContent = 'Load earlier messages';
-    button.addEventListener('click', async () => {
-      const id = activeChat?.id, revision = chatRevision; button.disabled = true;
+    const id = activeChat.id;
+    const resumePending = () => messages.scrollTop === 0 && reading.needsEarlier(id, earlierOffset);
+    async function loadEarlier(automatic) {
+      const revision = chatRevision;
+      if (!button.isConnected || button.disabled || (automatic && !resumePending())) return;
+      button.disabled = true;
       try {
         const page = await cue.chatGet(id, earlierOffset);
-        if (id !== activeChat?.id || revision !== chatRevision) return;
+        if (id !== activeChat?.id || revision !== chatRevision || !button.isConnected) return;
+        const resume = resumePending();
+        if (automatic && !resume) return;
+        if (!page || page.offset >= earlierOffset) throw Error('Reopen the chat to refresh its history.');
         const height = messages.scrollHeight, top = messages.scrollTop;
-        const fragment = document.createDocumentFragment(); page.exchanges.forEach(e => fragment.append(savedGroup(e)));
+        const fragment = document.createDocumentFragment(); page.exchanges.forEach(e => fragment.append(savedGroup(id, e)));
         button.remove(); messages.prepend(fragment); earlierOffset = page.offset; responseCount += page.exchanges.length;
-        userMessages.refresh(); earlierControl(); messages.scrollTop = top + messages.scrollHeight - height;
-      } catch (error) { showStatus('Could not load earlier messages. ' + error.message); }
-      finally { button.disabled = false; }
-    }); messages.prepend(button);
+        userMessages.refresh();
+        earlierControl();
+        if (resume) restoreReading();
+        else { messages.scrollTop = top + messages.scrollHeight - height; rememberReading(); }
+      } catch (error) {
+        if (id === activeChat?.id && revision === chatRevision) showStatus('Could not load earlier messages. ' + error.message);
+      } finally { button.disabled = false; }
+    }
+    button.addEventListener('click', () => loadEarlier(false));
+    messages.prepend(button);
+    // Resume only previously visited pages. Yield between pages and recheck
+    // the active thread and scroll position before and after every request.
+    if (reading.needsEarlier(id, earlierOffset)) requestAnimationFrame(() => loadEarlier(true));
   }
   function restoreChat(snapshot) {
+    rememberReading(); // Before attachments, the edit banner or a different draft resize the feed.
+    if (activeChat?.id !== snapshot?.chat?.id) attachments.clear();
     if (messageEdit && activeChat?.id !== snapshot?.chat?.id) finishMessageEdit(true);
     if (activeChat?.id !== snapshot?.chat?.id && !pendingSubmission) {
       if (activeChat?.id) {
@@ -248,13 +333,15 @@
     chatRevision++; clearMessages();
     const chat = snapshot?.chat; updateChatTitle(chat); earlierOffset = chat?.offset || 0;
     if (chat?.exchanges?.length) {
-      chat.exchanges.forEach(exchange => messages.append(savedGroup(exchange))); responseCount = chat.exchanges.length;
-      userMessages.refresh(); earlierControl(); messages.scrollTop = messages.scrollHeight;
+      chat.exchanges.forEach(exchange => messages.append(savedGroup(chat.id, exchange))); responseCount = chat.exchanges.length;
+      userMessages.refresh();
+      earlierControl();
+      restoreReading();
     } else {
       const empty = document.createElement('div'); empty.className = 'chat-empty';
       empty.textContent = 'Ask a question. Your conversation will be saved here.'; messages.append(empty);
+      updateLatestAnswer();
     }
-    updateLatestAnswer();
     if (snapshot?.warnings?.length) showStatus(snapshot.warnings[0]);
   }
   cue.on('chats:active', restoreChat);
@@ -307,7 +394,9 @@
     sendButton.classList.toggle('busy', v);
     sendButton.innerHTML = icon(v ? 'square' : 'play', { size: 15 });
     sendButton.setAttribute('aria-label', v ? 'Stop generating answer' : 'Send question');
-    sendButton.title = v ? 'Stop generating. Your partial answer will be saved.' : `Send · ${isWindows ? 'Ctrl+Shift+A' : '⌘⇧A'} to force answer`;
+    sendButton.title = v ? 'Stop generating. Your partial answer will be saved.' : 'Send question (Enter)';
+    if (v) sendButton.removeAttribute('aria-keyshortcuts');
+    else sendButton.setAttribute('aria-keyshortcuts', 'Enter');
     $('#new-answer-thread').disabled = v;
     $('#message-edit-cancel').disabled = v;
     userMessages.refresh();
@@ -342,11 +431,11 @@
   }
 
   // ---- actions -----------------------------------------------------------
-  async function runMode(mode, text) {
+  async function runMode(mode, text, includeScreenshot = false, attachment) {
     if (busy) return false;
     setBusy(true);
     try {
-      const result = await cue.ask({ mode, text: text || '' });
+      const result = await cue.ask({ mode, text: text || '', includeScreenshot, attachment });
       if (!result.accepted) { answerRequestId = result.requestId || null; setBusy(!!result.busy); showToast(result.message || 'Cue is busy. Your draft is kept.', 3000); return false; }
       if (busy) answerRequestId = result.requestId;
       return true;
@@ -354,7 +443,8 @@
   }
 
   document.querySelectorAll('.act').forEach((btn) => {
-    btn.addEventListener('click', () => runMode(btn.dataset.mode, ''));
+    const mode = btn.dataset.mode;
+    btn.addEventListener('click', () => mode === 'assist' ? send(true) : runMode(mode, ''));
   });
 
   const input = $('#input');
@@ -380,10 +470,14 @@
     input.value = text; inputFromSTT = false; lastSTTValue = ''; userSpeechStart = null;
     clearTimeout(softClearTimer); clearTimeout(questionFinalizeTimer); clearTimeout(sttFillTimer);
     composer.classList.remove('stt-filling', 'stt-dimmed', 'stt-ready', 'stt-accumulating');
-    $('#message-edit-banner').hidden = false; input.focus(); input.setSelectionRange(text.length, text.length);
+    $('#message-edit-banner').hidden = false;
+    if (!isMac) input.focus();
+    input.setSelectionRange(text.length, text.length);
     syncPlaceholder(); updateSendButtonState(); input.scrollTop = 0;
   }
-  $('#message-edit-cancel').addEventListener('click', () => { if (!busy) { finishMessageEdit(true); input.focus(); } });
+  $('#message-edit-cancel').addEventListener('click', () => {
+    if (!busy) { finishMessageEdit(true); if (!isMac) input.focus(); }
+  });
 
   // Question history for undo (Ctrl+Z)
   const questionHistory = [];
@@ -626,7 +720,7 @@
   }
 
   function syncPlaceholder() {
-    placeholder.classList.toggle('hidden', input.value.length > 0 || document.activeElement === input);
+    placeholder.classList.toggle('hidden', input.value.length > 0 || composer.classList.contains('focused'));
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 140) + 'px';
   }
@@ -664,20 +758,31 @@
     syncPlaceholder();
     updateSendButtonState(); // FIX #9: Update send button on input change
   });
-  input.addEventListener('focus', () => { composer.classList.add('focused'); placeholder.classList.add('hidden'); });
-  input.addEventListener('blur', () => { composer.classList.remove('focused'); syncPlaceholder(); });
-  $('#input-area').addEventListener('click', () => input.focus());
+  function syncComposerFocus() {
+    const ready = document.documentElement.dataset.keyboardFocus !== 'passive';
+    composer.classList.toggle('focused', ready && document.activeElement === input);
+    syncPlaceholder();
+  }
+  input.addEventListener('focus', syncComposerFocus);
+  input.addEventListener('blur', syncComposerFocus);
 
-  async function send() {
+  async function send(includeScreenshot = false) {
     if (busy) { showToast('Cue is answering. Click Stop to end the current answer; your draft is kept.', 2500); return; }
-    const text = input.value;
-    if (!text.trim()) { runMode('assist', ''); return; }
-    const wasFromSTT = inputFromSTT;
+    if (attachments.pending) { showStatus('Finish preparing the attachment or remove it to send.'); return; }
+    const attachment = attachments.value;
+    const draftText = input.value;
+    const text = attachment && !draftText.trim() ? 'Explain this attachment.' : draftText;
+    if (!text.trim()) {
+      if (includeScreenshot) await runMode('assist', '');
+      return;
+    }
+    const mode = inputFromSTT && !includeScreenshot && !attachment ? 'answerThis' : 'ask';
     const editing = messageEdit;
     pendingSubmission = text;
-    const accepted = await runMode(wasFromSTT ? 'answerThis' : 'ask', text);
+    const accepted = await runMode(mode, text, includeScreenshot, attachment);
     if (!accepted) { pendingSubmission = null; return; }
     
+    if (attachment) attachments.consume(attachment);
     // Save to history before clearing (in case user wants to redo)
     saveToQuestionHistory(text);
 
@@ -688,7 +793,7 @@
     }
     
     // A draft typed while admission was pending belongs to the next request.
-    if (input.value !== text) return;
+    if (input.value !== draftText) return;
     input.value = '';
     inputFromSTT = false;
     lastSTTValue = ''; // FIX #6: Clear tracked STT value
@@ -699,10 +804,8 @@
     clearTimeout(sttFillTimer);
     syncPlaceholder();
     updateSendButtonState(); // FIX #9
-    
-    // If text came from STT (interviewer question), use answerThis mode
-    // Otherwise use ask mode (user typed their own question)
   }
+  cue.on('shortcut:assist', () => { if (shortcutContext.active()) void send(true); });
   $('#send-btn').addEventListener('click', async () => {
     if (!busy) { void send(); return; }
     try {
@@ -712,7 +815,9 @@
     } catch (error) { showStatus('Could not stop the answer. ' + error.message); }
   });
   input.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.defaultPrevented) return;
     if (e.key === 'Escape' && messageEdit && !busy) { e.preventDefault(); finishMessageEdit(true); input.focus(); return; }
+    if (isMac && e.key === 'Escape') { e.preventDefault(); releaseKeyboard(); input.blur(); return; }
     // Ctrl+Z / Cmd+Z: restore last question if input is empty
     if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !input.value.trim()) {
       e.preventDefault();
@@ -725,19 +830,25 @@
       hardClearSTTFill(true); // FIX #10: Show undo hint
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); send(); }
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      if (!shortcutContext.active()) return;
-      e.preventDefault();
-      runMode(e.shiftKey ? 'assist' : 'say', '');
-    }
+    if (e.key !== 'Enter' || e.shiftKey || !shortcutContext.active()) return;
+    const command = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if ((e.metaKey || e.ctrlKey) && (!command || e.altKey)) return;
+    e.preventDefault();
+    if (command || e.altKey) document.execCommand('insertText', false, '\n');
+    else if (!e.repeat) void send();
   });
-  
-  // FIX #13: Global keyboard shortcut for force-answer (Ctrl+Shift+A / Cmd+Shift+A)
+
   document.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.defaultPrevented || !shortcutContext.active()) return;
+    if (e.key === 'Enter' && e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.altKey) void send(true);
+      else void runMode('say', '');
+      return;
+    }
     // Ctrl+Shift+A / Cmd+Shift+A: Force answer current question immediately
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
-      if (!shortcutContext.active()) return;
       e.preventDefault();
       if (input.value.trim()) {
         send();
@@ -750,13 +861,6 @@
     }
   });
   
-  // FIX #4: Add tooltip with keyboard shortcuts to send button
-  const sendBtn = document.getElementById('send-btn');
-  if (sendBtn) {
-    const forceKey = isWindows ? 'Ctrl+Shift+A' : '⌘⇧A';
-    sendBtn.title = `Send · ${forceKey} to force answer`;
-  }
-
   // Smart toggle
   const smartBtn = $('#smart-toggle');
   smartBtn.addEventListener('click', async () => {
@@ -777,11 +881,14 @@
     btn.title = text;
     btn.setAttribute('aria-label', text);
     if (collapsed) {
+      if ($('#cue-files').open) $('#cue-files').close();
+      releaseKeyboard();
       reopenSidebarOnExpand = sidebarOpen;
       if (sidebarOpen) hideSidebar();
     } else if (reopenSidebarOnExpand) {
       showSidebar();
     }
+    refreshMouseTarget();
   }
   $('#hide-btn').addEventListener('click', toggleHide);
   cue.on('hide:toggle', toggleHide);
@@ -1193,6 +1300,7 @@
     }
     if (historyBtn) historyBtn.classList.add('active');
     sidebarOpen = true;
+    refreshMouseTarget();
   }
 
   function hideSidebar() {
@@ -1201,6 +1309,7 @@
     if (sidebar) sidebar.classList.remove('open');
     if (historyBtn) historyBtn.classList.remove('active');
     sidebarOpen = false;
+    refreshMouseTarget();
   }
 
   function toggleSidebar() {
@@ -1414,7 +1523,7 @@
     const title = last && last.caption ? last.caption.split('\n')[0].slice(0, 80) : 'Slide ' + count;
     showToast(`Slide ${count} captured · ${title}`, 3000);
   });
-  cue.on('llm:start', ({ userBubble, small, category, chat, exchangeId, requestId }) => {
+  cue.on('llm:start', ({ userBubble, small, category, chat, exchangeId, createdAt, requestId }) => {
     if (requestId) answerRequestId = requestId;
     pendingSubmission = null;
     chatRevision++;
@@ -1429,13 +1538,7 @@
       responseCount = MAX_RESPONSES;
       earlierControl();
     }
-    const group = document.createElement('div');
-    group.className = 'response-group';
-    if (exchangeId) group.dataset.exchangeId = exchangeId;
-    const sep = document.createElement('div');
-    sep.className = 'response-sep';
-    sep.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    group.appendChild(sep);
+    const group = exchangeGroup(exchangeId, createdAt ?? Date.now());
     if (userBubble) {
       group.appendChild(userMessages.create(userBubble));
     }
@@ -1460,6 +1563,17 @@
     if (follow) messages.scrollTop = messages.scrollHeight;
     updateLatestAnswer();
     setBusy(true);
+  });
+  cue.on('llm:inputs', ({ chatId, exchangeId, inputs }) => {
+    if (activeChat?.id !== chatId) return;
+    const group = [...messages.querySelectorAll('.response-group')].find(node => node.dataset.exchangeId === exchangeId);
+    if (!group || group.querySelector('.answer-inputs')) return;
+    const sources = answerInputUI.create(chatId, { id: exchangeId, inputs });
+    if (!sources) return;
+    const follow = nearLatestAnswer();
+    group.firstElementChild.after(sources);
+    if (follow) messages.scrollTop = messages.scrollHeight;
+    updateLatestAnswer();
   });
   cue.on('llm:token', ({ text, requestId }) => { if (!requestId || requestId === answerRequestId) appendToken(text); });
   function answerNotice(message) {
@@ -1586,6 +1700,7 @@
   } });
   async function openSettings() {
     if (modeUI && !(await modeUI.close())) return;
+    releaseKeyboard();
     cue.windowEnsureVisible();
     fillSettings();
     scrim.classList.remove('hidden');
@@ -1729,6 +1844,7 @@
   cue.on('publik:state', (state) => { publikState = state; renderPublikBlock(); maybeShowLowStarter(state); });
 
   function fillSettings() {
+    appearanceUI.apply(settings.appearanceTheme);
     // Keys tab
     document.querySelectorAll('#provider-seg button').forEach((b) => b.classList.toggle('on', b.dataset.provider === settings.provider));
     $('#key-cerebras').value = settings.apiKeys.cerebras || '';
@@ -1774,6 +1890,7 @@
     const slidesInterval = $('#slides-interval');
     if (slidesInterval) slidesInterval.value = slidesCfg.intervalMs || 3000;
     // Style tab
+    $('#attachment-quality').value = settings.attachmentQuality || 'balanced';
     $('#ai-rules').value = settings.aiRules || '';
     updateAiRulesCounter();
     // Appearance tab
@@ -2049,12 +2166,15 @@
       settings.slides.intervalMs = Math.max(1500, Math.min(15000, v));
     }
     // Style tab
+    const qualityChanged = settings.attachmentQuality !== $('#attachment-quality').value;
+    settings.attachmentQuality = $('#attachment-quality').value;
     settings.aiRules = $('#ai-rules').value.trim();
     // Appearance tab
     const opacitySlider = $('#s-opacity-slider');
     if (opacitySlider) settings.opacity = clampOpacity(Number(opacitySlider.value) / 100);
     try {
       settings = await cue.settingsSet(settings);
+      if (qualityChanged) attachments.refresh();
       $('#s-status').textContent = statusText();
       updateSmartTooltip();
       return true;
@@ -2080,6 +2200,7 @@
 
   // ---- global keys -------------------------------------------------------
   document.addEventListener('keydown', (e) => {
+    if (answerInputUI.isViewerOpen()) return;
     if (e.key === 'Escape' && !scrim.classList.contains('hidden')) void closeSettings();
     if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); openSettings(); }
   });
@@ -2092,8 +2213,35 @@
   }, { passive: true });
 
   // Drag/resize gestures share pointer capture with click-through handling.
-  const { setIgnore } = window.CueWindowInteractions.install({ cue });
-  const sessionHistory = window.CueSessionHistory.install({ cue, document, icon, onOpen: () => { setIgnore(false); cue.windowEnsureVisible(); } });
+  const { setIgnore, refresh: refreshMouseTarget, releaseKeyboard, setPresence } =
+    window.CueWindowInteractions.install({ cue, onKeyboardChange: syncComposerFocus });
+  if (isMac) {
+    const button = $('#presence-btn');
+    function applyPresence(enabled) {
+      setPresence(enabled);
+      button.setAttribute('aria-pressed', String(enabled));
+      button.title = enabled
+        ? 'Uncanny Presence is on. Clicks keep your other app focused. Choose Type in Cue to switch.'
+        : 'Uncanny Presence is off. Clicking Cue can switch focus. Turn on to keep typing in your other app.';
+      button.disabled = false;
+      button.hidden = false;
+    }
+    cue.presenceGet().then(applyPresence).catch(() => showStatus('Could not read Uncanny Presence.'));
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const enabled = await cue.presenceSet(button.getAttribute('aria-pressed') !== 'true');
+        applyPresence(enabled);
+        showToast(enabled ? 'Uncanny Presence on · Your other app keeps focus' : 'Uncanny Presence off · Click a field to type', 2200);
+      } catch {
+        button.disabled = false;
+        showStatus('Could not change Uncanny Presence. Your previous setting is still active.');
+      }
+    });
+  }
+  const sessionHistory = window.CueSessionHistory.install({ cue, document, icon, answerInputUI,
+    onOpen: () => { setIgnore(false); cue.windowEnsureVisible(); } });
   window.CueChatLibrary = window.CueChatSidebar.install({ cue, document, icon, isBusy: () => busy,
     onOpen: () => { setIgnore(false); cue.windowEnsureVisible(); } });
   modeUI = window.CueMeetingModes.install({ cue, document, icon,
@@ -2133,9 +2281,8 @@
     $('#cs-body').textContent = request.detail;
     $('#cs-allow').textContent = request.allowLabel;
     consentScrim.classList.remove('hidden');
-    // Do not wait for a mousemove to turn the mouse back on: the pointer may
-    // already be still, and the sheet would be unclickable until it moved.
-    setIgnore(false);
+    // The request may arrive while the pointer is still in an empty gutter.
+    refreshMouseTarget();
     $('#cs-deny').focus();
   });
 
@@ -2162,8 +2309,8 @@
         { label: 'Open Microphone settings', action: () => cue.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone') },
         { label: 'Open Screen Recording settings', action: () => cue.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture') }
       ];
-  const assistShortcut = isWindows ? '<span class="kbd">Ctrl</span><span class="kbd">⇧</span><span class="kbd">↵</span>' : '<span class="kbd">⌘</span><span class="kbd">⇧</span><span class="kbd">↵</span>';
-  const sayShortcut = isWindows ? '<span class="kbd">Ctrl</span> <span class="kbd">↵</span>' : '<span class="kbd">⌘</span> <span class="kbd">↵</span>';
+  const assistShortcut = `<span class="kbd">${optionHint}</span><span class="kbd">⇧</span><span class="kbd">↵</span>`;
+  const sayShortcut = '<span class="kbd">⇧</span><span class="kbd">↵</span>';
   const quitShortcut = isWindows ? '<span class="kbd">Ctrl</span><span class="kbd">⇧</span><span class="kbd">X</span>' : '<span class="kbd">⌘</span><span class="kbd">⇧</span><span class="kbd">X</span>';
   const OB_STEPS = [
     {
@@ -2186,7 +2333,7 @@
     {
       icon: '✨',
       title: 'You’re all set',
-      body: 'How to use cue:<ul><li>' + sayShortcut + ' — <strong>What should I say?</strong> from the conversation</li><li>' + assistShortcut + ' — <strong>Smart assist</strong> with whatever\'s on screen or being said</li><li>Click <strong>Start session</strong> in the top bar to start listening to a meeting</li><li>Type a question and press <span class="kbd">↵</span></li></ul>Reopen this guide anytime by clicking the <strong>help</strong> icon in the top bar. Quit with ' + quitShortcut + '.'
+      body: '<ul><li><span class="kbd">↵</span> Send the question you typed.</li><li>' + assistShortcut + ' Use <strong>Smart assist</strong> to include a screenshot.</li><li>' + sayShortcut + ' Use <strong>What should I say?</strong> for a reply based on the conversation.</li><li>Click <strong>Start session</strong> to start listening to a meeting.</li></ul>Reopen this guide with the Cue icon. Quit with ' + quitShortcut + '.'
     }
   ];
   // First-run disclosure (R21 §4.3): two disclosures — cost and data path —
@@ -2306,26 +2453,13 @@
   // ---- boot --------------------------------------------------------------
   (async function boot() {
     settings = await cue.settingsGet();
+    appearanceUI.apply(settings.appearanceTheme);
     const platformInfo = await cue.platformInfo();
     publikState = await cue.publikState();
     // A build with no app token never shows the option, and keeps the BYO
     // onboarding card. With one, the "Connect an AI provider" card becomes the
     // publik disclosure; the BYO branch stays one tap away on that card.
     if (publikState.available) OB_STEPS.splice(2, 1, { ...publikStep(), publik: true });
-
-    // R4: shortcut hints
-    const sayHintEl = document.getElementById('say-shortcut-hint');
-    const assistHintEl = document.getElementById('assist-shortcut-hint');
-    if (sayHintEl) sayHintEl.textContent = isWindows ? 'Ctrl+↵' : '⌘↵';
-    if (assistHintEl) assistHintEl.textContent = isWindows ? 'Ctrl+Shift+↵' : '⌘⇧↵';
-    const sayBtn = document.querySelector('.act[data-mode="say"]');
-    const assistBtn = document.querySelector('.act[data-mode="assist"]');
-    if (sayBtn) sayBtn.title = isWindows
-      ? 'Suggests what to say next based on the conversation (Ctrl+Enter)'
-      : 'Suggests what to say next based on the conversation (⌘↵)';
-    if (assistBtn) assistBtn.title = isWindows
-      ? 'Scans your screen and conversation to decide what you need (Ctrl+Shift+Enter)'
-      : 'Scans your screen and conversation to decide what you need (⌘⇧↵)';
 
     // R6: smart tooltip
     updateSmartTooltip();
@@ -2346,11 +2480,6 @@
     catch (error) { showStatus('Could not restore chat history. ' + error.message); }
     syncPlaceholder();
     updateSendButtonState(); // Initialize send button state
-
-    // Fix placeholder shortcut hint to match platform
-    if (isWindows) {
-      placeholder.innerHTML = 'Ask about your screen or conversation, or <span class="keycap">Ctrl</span><span class="keycap">⇧</span><span class="keycap">⏎</span> for Smart assist';
-    }
 
     applyOpacity(settings.opacity, false);
 

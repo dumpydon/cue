@@ -144,9 +144,15 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(await js('window.__copiedSelection'), selected);
       assert.match(selected, /\n            sum \+= num;\n\n/);
       wc.emit('context-menu', {}, { selectionText:selected, isEditable:false });
-      assert.equal(contextMenus.length, 1, 'selected text offers the native Copy context menu');
+      if (process.platform === 'darwin') {
+        assert.equal(contextMenus.length, 0, 'native menu tracking must not take the keyboard');
+        await js('document.querySelector(".user-message-text").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}))');
+        assert.ok(await js('document.querySelector("#copy-selection").matches(":popover-open")'));
+        await js('document.querySelector("#copy-selection").click()');
+        assert.equal(copies.at(-1), selected, 'passive Copy uses the overlay selection');
+      } else assert.equal(contextMenus.length, 1, 'selected text offers the native Copy context menu');
       wc.emit('context-menu', {}, { selectionText:'', isEditable:false });
-      assert.equal(contextMenus.length, 1, 'empty areas do not open a copy menu');
+      assert.equal(contextMenus.length, process.platform === 'darwin' ? 0 : 1, 'empty areas do not open a copy menu');
       await js('window.getSelection().removeAllRanges()');
       await screenshot('prompt-expanded');
 

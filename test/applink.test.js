@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const Module = require('node:module');
+const { EventEmitter } = require('node:events');
 
 const { describeState, consentCopy } = require('../src/applink-state');
 const { AppLinkServer, AppLinkClient, ERROR_CODES } = require('../vendor/app-link');
@@ -16,11 +17,12 @@ const originalModuleLoad = Module._load;
 // a real socket, the same way the rest of this file already does.
 function loadAppLink({ dialogResponse } = {}) {
   const dialogCalls = [];
-  const stubIpcMain = { on() {}, removeListener() {}, handle() {}, handleOnce() {} };
+  const stubIpcMain = new EventEmitter();
+  const focusCalls = [];
   Module._load = function loadWithElectronStub(request, parent, isMain) {
     if (request === 'electron') {
       return {
-        app: { getPath: () => os.tmpdir(), getVersion: () => '0.0.0-test', focus: () => {} },
+        app: { getPath: () => os.tmpdir(), getVersion: () => '0.0.0-test', focus: opts => focusCalls.push(opts) },
         dialog: {
           showMessageBox: async (opts) => {
             dialogCalls.push(opts);
@@ -36,8 +38,30 @@ function loadAppLink({ dialogResponse } = {}) {
   delete require.cache[id];
   const applink = require('../src/applink');
   Module._load = originalModuleLoad;
-  return { applink, dialogCalls };
+  return { applink, dialogCalls, focusCalls, ipcMain: stubIpcMain };
 }
+
+test('a background access request leaves keyboard focus alone and still requires a decision', async () => {
+  const { applink, focusCalls, ipcMain } = loadAppLink();
+  for (const visible of [true, false]) {
+    const win = new EventEmitter();
+    const calls = [];
+    win.isDestroyed = () => false;
+    win.isVisible = () => visible;
+    win.show = () => calls.push('show');
+    win.showInactive = () => calls.push('showInactive');
+    win.focus = () => calls.push('focus');
+    win.webContents = { send(channel, payload) {
+      calls.push(channel);
+      ipcMain.emit('applink:consent-response', { sender: win.webContents }, { id: payload.id, allowed: visible });
+    } };
+    const granted = await applink.requestConsent({ callerName: 'Demo', scope: 'read' }, { getWindow: () => win });
+    assert.equal(granted, visible);
+    assert.deepEqual(focusCalls, []);
+    assert.deepEqual(calls, [...(visible ? [] : ['showInactive']), 'applink:consent-request']);
+    assert.equal(ipcMain.listenerCount('applink:consent-response'), 0);
+  }
+});
 
 const SETTINGS = {
   provider: 'openai',

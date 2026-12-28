@@ -218,6 +218,7 @@
       const id = selectedId; importing = true; renderFiles(); feedback('Reading files…');
       try {
         const result = files ? await cue.meetingModeDropFiles(id, files) : await cue.meetingModePickFiles(id);
+        if (result.canceled) { feedback('Saved'); return; }
         apply(result.state);
         const problems = result.errors.map(error => error.name + ': ' + error.message).join(' ');
         feedback(problems || (result.canceled ? 'Saved' : result.added ? result.added + (result.added === 1 ? ' file added.' : ' files added.') : 'These files are already attached.'), !!problems);
@@ -230,17 +231,18 @@
     retry.addEventListener('click', () => { void flush(); });
     reload.addEventListener('click', async () => { if (await load()) { drafts.delete(selectedId); fillEditor(); feedback('Saved version reloaded.'); } });
     activate.addEventListener('click', () => { void perform('activate', { id: selectedId }).catch(error => feedback(error.message, true)); });
-    $('#mode-new').addEventListener('click', async () => {
+    async function addMode(action) {
       const existing = new Set(state.items.map(mode => mode.id));
-      try { const next = await perform('create'); selectedId = next.items.find(mode => !existing.has(mode.id)).id; renderList(); fillEditor(); title.focus(); title.select(); }
-      catch (error) { feedback(error.message, true); }
-    });
+      try {
+        const next = await perform(action, action === 'duplicate' ? { id: selectedId } : undefined);
+        selectedId = next.items.find(mode => !existing.has(mode.id)).id;
+        renderList(); fillEditor();
+        if (cue.platform !== 'darwin') { title.focus(); title.select(); }
+      } catch (error) { feedback(error.message, true); }
+    }
+    $('#mode-new').addEventListener('click', () => addMode('create'));
     more.addEventListener('click', () => { const hidden = actions.classList.toggle('hidden'); more.setAttribute('aria-expanded', String(!hidden)); });
-    $('#mode-duplicate').addEventListener('click', async () => {
-      closeActions(); const existing = new Set(state.items.map(mode => mode.id));
-      try { const next = await perform('duplicate', { id: selectedId }); selectedId = next.items.find(mode => !existing.has(mode.id)).id; renderList(); fillEditor(); title.focus(); title.select(); }
-      catch (error) { feedback(error.message, true); }
-    });
+    $('#mode-duplicate').addEventListener('click', () => { closeActions(); return addMode('duplicate'); });
     $('#mode-delete').addEventListener('click', async () => {
       closeActions();
       try { await perform('remove', { id: selectedId }); fillEditor(); feedback('Mode deleted. You can undo this below.'); }

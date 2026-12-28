@@ -30,8 +30,10 @@ request gets the latest mode/profile instructions. Deleted modes must be restore
 before continuing their old chats.
 
 Only completed, relevant text from the active thread is eligible for recall.
-No screenshots, provider keys or entire provider request envelopes are stored in
-chat files. User-supplied text is retained as typed. The renderer initially loads
+The chat JSON contains references to separately stored, compressed images and
+transcript excerpts. Cue uses these local files to display the inputs behind
+an answer. Text recall does not reattach the image files. Provider keys and
+full request envelopes stay out of the chat files. User-supplied text is retained as typed. The renderer initially loads
 30 exchanges and provides **Load earlier messages**, rather than rendering every
 old code block at startup. History search matches names and latest previews.
 
@@ -121,6 +123,12 @@ screen-code requires a screenshot; Smart assist requires screen or conversation
 context. Empty and failed provider responses are not added to thread memory.
 
 ## Sent messages
+
+Enter and the Send button submit the question and any files you explicitly
+attached. They do not capture the screen. When you choose **Smart
+assist** with a draft in the composer, Cue attaches a fresh screenshot to that
+question. With an empty composer, Smart assist uses the current screen and
+conversation to decide how to help.
 
 Pasted code and typed prompts retain indentation, tabs, blank lines and leading
 spaces. Long messages show six rendered lines with **Show more / Show less**;

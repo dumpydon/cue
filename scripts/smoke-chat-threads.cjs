@@ -79,6 +79,19 @@ app.on('browser-window-created',(_,win)=>{
     await js('document.querySelector(".history-load-earlier").click()');
     await until(()=>js('document.querySelectorAll(".response-group").length===55'),'earlier answers load');
     assert.match(await js('document.querySelector("#messages").textContent'),/coin change/);
+    // Leave an older page, visit another thread, then return to the same line.
+    const anchor = await js(`(() => {
+      const feed = document.querySelector('#messages');
+      feed.scrollTop = 140;
+      return feed.querySelector('.response-group').getBoundingClientRect().top - feed.getBoundingClientRect().top;
+    })()`);
+    const other = (await js('window.cue.chatsList()')).find(item => item.id !== saved.chatId);
+    await mutate('activate', other.id);
+    await mutate('activate', saved.chatId);
+    await until(()=>js('document.querySelectorAll(".response-group").length===55'),'resume the earlier page');
+    const restored = await js('document.querySelector(".response-group").getBoundingClientRect().top - document.querySelector("#messages").getBoundingClientRect().top');
+    assert.ok(Math.abs(anchor - restored) <= 1, 'return to the saved reading position');
+    assert.equal(await js('document.activeElement.id === "input"'), false, 'opening a thread stays passive');
     assert.equal(snapshot.chat.contextEnabled,false,'context setting survives a second process');
     assert.equal(await js('document.querySelector("#chat-context-toggle").textContent'),'Context off');
     await js('document.querySelector("#chat-context-toggle").click()');

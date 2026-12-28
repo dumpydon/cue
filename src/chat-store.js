@@ -20,7 +20,7 @@ function titleFrom(text, mode) {
   return (line || fallback).replace(/\s+/g, ' ').slice(0, 72);
 }
 
-function createChatStore({ directory, now = Date.now, onError = () => {} }) {
+function createChatStore({ directory, answerInputs, now = Date.now, onError = () => {} }) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const indexFile = path.join(directory, 'index.json');
   const cache = new Map(), summaries = new Map(), dirty = new Set(), warnings = [];
@@ -107,8 +107,17 @@ function createChatStore({ directory, now = Date.now, onError = () => {} }) {
       const chat = requireChat(id);
       const end = Number.isInteger(before) ? Math.max(0, Math.min(before, chat.exchanges.length)) : chat.exchanges.length;
       const start = Math.max(0, end - 30);
+      const exchanges = clone(chat.exchanges.slice(start, end));
+      for (const exchange of exchanges) {
+        const inputs = answerInputs?.describe({ chatId: id, exchangeId: exchange.id });
+        if (inputs) exchange.inputs = inputs;
+      }
       return { ...summary(chat), instructions: chat.instructions, memoryEnabled: chat.memoryEnabled,
-        memories: clone(activeMemories(chat.memories, now())), exchanges: clone(chat.exchanges.slice(start, end)), offset: start, total: chat.exchanges.length };
+        memories: clone(activeMemories(chat.memories, now())), exchanges, offset: start, total: chat.exchanges.length };
+    },
+    readInput(chatId, exchangeId, kind) {
+      if (!requireChat(chatId).exchanges.some(exchange => exchange.id === exchangeId)) throw Error('Message not found.');
+      return answerInputs?.read({ chatId, exchangeId }, kind) ?? null;
     },
     create(modeId = 'general', scope = '') {
       flush();
@@ -144,7 +153,7 @@ function createChatStore({ directory, now = Date.now, onError = () => {} }) {
           if (chat.memoryEnabled && chat.contextEnabled !== false) chat.memories = learned;
         }
       });
-      return { chatId: activeId, exchangeId: id };
+      return { chatId: activeId, exchangeId: id, createdAt: timestamp };
     },
     append({ chatId, exchangeId }, text) {
       const chat = requireChat(chatId), exchange = chat.exchanges.find(e => e.id === exchangeId);

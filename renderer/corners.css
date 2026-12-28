@@ -1,0 +1,61 @@
+/* Radius roles. The outer frame and its protection inset share native units. */
+:root {
+  --r-panel: calc(28px / var(--native-zoom));
+  --corner-control: 8px;
+  --corner-action: 10px;
+  --corner-card: 16px;
+  --corner-menu: 15px;
+}
+#panel { --reach: calc(var(--r-panel) - var(--incognito-inset)); }
+#composer, .answer-code { border-radius: var(--corner-card); }
+.act-primary, .act-secondary, #sidebar-new-chat { border-radius: var(--corner-action); }
+.answer-copy, #new-answer-thread, #chat-sidebar-toggle, .tb-logo, .tb-settings, .tb-sessions { border-radius: var(--corner-control); }
+:root[data-cue-theme^="codex"] #chat-sidebar, .library-compact #chat-sidebar { border-radius: var(--corner-card); }
+#sidebar-tabs { border-radius: 10px; }
+#sidebar-tabs button { border-radius: calc(10px - 3px); }
+.theme-menu, .model-menu, .library-menu { border-radius: var(--corner-menu); }
+.theme-menu button { border-radius: calc(var(--corner-menu) - 6px - 1px); }
+.model-menu-row, .model-option { border-radius: calc(var(--corner-menu) - 5px - 1px); }
+#answer-image-viewer { --viewer-radius: 22px; --viewer-padding: 10px; padding: var(--viewer-padding); border-radius: var(--viewer-radius); }
+.answer-image-scroll { border-radius: calc(var(--viewer-radius) - var(--viewer-padding) - 1px); }
+.attachment-open, .answer-input-thumbnail { border-radius: var(--corner-action); }
+
+/* Nine-slice masks preserve the corner shape across aspect ratios on Cue's
+   Chromium runtime. Only the center and the straight edges stretch. */
+@supports (-webkit-mask-box-image: url("assets/continuous-surface.svg") 20 fill / 28px) {
+  #panel {
+    border-color: transparent; border-radius: 0;
+    -webkit-mask-box-image: url("assets/continuous-surface.svg") 20 fill / var(--reach);
+  }
+  #panel::after {
+    content: ""; position: absolute; inset: -1px; pointer-events: none;
+    background: var(--bd-hair); z-index: 1;
+    -webkit-mask-box-image: url("assets/continuous-edge.svg") 20 fill / var(--reach);
+  }
+  :root[data-cue-theme^="codex"] .user-message-body {
+    border-radius: 0;
+    -webkit-mask-box-image: url("assets/continuous-surface.svg") 20 fill / min(22px, 50%);
+  }
+}
+@supports (corner-shape: superellipse(1.6)) {
+  :is(#composer, #chat-sidebar, #sidebar-tabs, #sidebar-tabs button, #new-answer-thread,
+      #answer-image-viewer, .answer-image-scroll, .theme-menu, .theme-menu button,
+      .answer-code, .answer-copy, .act-primary, .act-secondary, .attachment-open, .answer-input-thumbnail) {
+    corner-shape: superellipse(1.6);
+  }
+}
+
+#service-notice {
+  position: fixed; inset: calc(60px / var(--native-zoom)) auto auto 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(var(--main-w) - 16px); margin: 0; padding: 5px 6px 5px 11px;
+  border: 1px solid #456e58; border-radius: 13px; background: #20382c; color: #edfff3;
+  box-shadow: 0 3px 12px #0004; font: 500 12px/1.4 var(--font); pointer-events: auto;
+  opacity: 0; transition: opacity 160ms ease;
+}
+#service-notice:popover-open { display: flex; align-items: center; gap: 8px; }
+#service-notice.visible { opacity: 1; }
+#service-notice .service-indicator { flex: none; width: 7px; height: 7px; background: #83e2a6; border-radius: 50%; }
+#service-notice button { flex: none; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: 16px/1 var(--font); cursor: pointer; }
+#service-notice button:hover, #service-notice button:focus-visible { background: #ffffff18; }
+#service-notice button:focus-visible { outline: 1px solid currentColor; }
+@media (prefers-reduced-motion: reduce) { #service-notice { transition: none; } }

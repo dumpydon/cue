@@ -3,7 +3,7 @@
 // fall back across providers. Returns { text, provider } or { text:'', error }.
 const { pcmToWav } = require('./wav');
 const { waitWithSignal } = require('./answer-run');
-const { formatProviderErrorMessage, isQuotaError, isRateLimitError, isNotFoundError, resolveGeminiModel, CURRENT_GEMINI_DEFAULT, GEMINI_TRANSCRIBE_MODEL } = require('./llm');
+const { providerNotice, formatProviderErrorMessage, isQuotaError, isRateLimitError, isNotFoundError, resolveGeminiModel, CURRENT_GEMINI_DEFAULT, GEMINI_TRANSCRIBE_MODEL } = require('./llm');
 
 const BASE_VOCAB = 'CI/CD, Docker, Kubernetes, Terraform, Jenkins, AWS, Azure, GCP, ' +
   'CodeCommit, CodePipeline, CodeBuild, CodeDeploy, DevOps, SRE, microservices, deployment, ' +
@@ -176,7 +176,7 @@ function createSTT(settings, { timeoutMs = 20000 } = {}) {
           // rate limit is classified separately, it has to be named here too).
           const backOff = isQuotaError(e) || isRateLimitError(e);
           const message = formatProviderErrorMessage(e, c.p, c.m);
-          lastErr = { status: e && e.status, code: e && e.code, message, provider: c.p, model: c.m };
+          lastErr = { notice: providerNotice(e), status: e && e.status, code: e && e.code, message, provider: c.p, model: c.m };
           if (backOff) {
             lastProvider = c.p;
             disabledUntil = now + 30000;

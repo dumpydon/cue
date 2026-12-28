@@ -64,8 +64,11 @@
       open = next; sidebar.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
       toggle.setAttribute('aria-label', open ? 'Collapse chat sidebar' : 'Open chat sidebar'); toggle.title = open ? 'Collapse chat sidebar' : 'Open chat sidebar';
       remember('cue.library.open', String(open)); layout();
-      if (open) { onOpen(); void refresh(); if (focus) search.focus(); }
-      else { ++generation; editing = false; closeMenus(); if (focus) toggle.focus(); }
+      if (open) { onOpen(); void refresh(); }
+      else {
+        ++generation; editing = false; closeMenus();
+        if (focus) toggle.focus({ preventScroll: true });
+      }
     }
     function showChat() { ++readerGeneration; recordingId = null; detail.hidden = true; main.hidden = false; detail.replaceChildren(); layout(); }
     async function mutate(kind, type, id, payload) {
@@ -91,7 +94,8 @@
       const cancel = button('Cancel', () => { editing = false; void refresh(); });
       form.append(input, save, cancel); form.addEventListener('submit', event => { event.preventDefault(); save.click(); });
       form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); cancel.click(); } });
-      row.append(form); input.focus(); input.select();
+      row.append(form);
+      if (cue.platform !== 'darwin') { input.focus(); input.select(); }
     }
     function render(items) {
       closeMenus(); const top = list.scrollTop; list.replaceChildren();
@@ -105,8 +109,8 @@
           const selected = kind === 'chats' ? item.active : item.id === recordingId;
           const row = el('div', 'library-row' + (selected ? ' selected' : '')); row.dataset.id = item.id; row.dataset.kind = kind;
           const select = button('', () => action(async () => {
-            if (kind === 'chats') { await cue.chatMutate('activate', item.id); showChat(); if (compact()) setOpen(false, false); $('#input').focus(); }
-            else { await openRecording(item.id); if (compact()) setOpen(false, false); detail.querySelector('.library-recording-body')?.focus(); }
+            if (kind === 'chats') { await cue.chatMutate('activate', item.id); showChat(); if (compact()) setOpen(false, false); }
+            else { await openRecording(item.id); if (compact()) setOpen(false, false); detail.querySelector('.library-recording-body')?.focus({ preventScroll: true }); }
           }), 'library-item');
           select.dataset.mutation = ''; select.title = item.title;
           if (selected) select.setAttribute('aria-current', 'page');
@@ -178,7 +182,7 @@
       if (!data) { message('This recording is no longer available.'); return; }
       recordingId = id; main.hidden = true; detail.hidden = false; detail.replaceChildren();
       const header = el('div', 'library-detail-header');
-      header.append(button('← Back to chat', () => { showChat(); $('#input').focus(); }), el('h2', '', data.title));
+      header.append(button('← Back to chat', () => { showChat(); }), el('h2', '', data.title));
       const body = el('div', 'library-recording-body'); body.tabIndex = 0;
       if (data.summary) { const summary = el('div', 'answer-content'); summary.innerHTML = root.CueAnswerFormat.render(data.summary); body.append(summary); }
       for (const [key, title] of [['keyPoints', 'Key points'], ['decisions', 'Decisions'], ['actionItems', 'Action items'], ['followUp', 'Follow-up']]) {
@@ -199,7 +203,7 @@
     }
     toggle.addEventListener('click', () => setOpen(!open));
     $('#chat-sidebar-close').addEventListener('click', () => setOpen(false)); backdrop.addEventListener('click', () => setOpen(false));
-    $('#sidebar-new-chat').addEventListener('click', () => action(async () => { await cue.chatMutate('create'); showChat(); if (compact()) setOpen(false, false); $('#input').focus(); }).catch(error => message(cleanError(error))));
+    $('#sidebar-new-chat').addEventListener('click', () => action(async () => { await cue.chatMutate('create'); showChat(); if (compact()) setOpen(false, false); }).catch(error => message(cleanError(error))));
     $('#sidebar-tabs').querySelectorAll('button').forEach(node => node.addEventListener('click', () => {
       closeMenus(); tab = node.dataset.libraryTab; editing = false; search.value = ''; list.scrollTop = 0; message(''); remember('cue.library.tab', tab);
       $('#sidebar-tabs').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === node)));

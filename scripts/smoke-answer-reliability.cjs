@@ -86,7 +86,7 @@ app.on('browser-window-created',(_,win)=>{
    assert.equal(requests.length,beforePreparation);assert.equal(await js('document.querySelector("#input").value'),'Draft before preparation timeout');
    await js('window.CueMeetingModeUI.flush=window.savedFlush;true');
    captureHung=true;scenario='normal';
-   await js('document.querySelector("#input").value="Screen capture stalls";document.querySelector("#input").dispatchEvent(new Event("input"));document.querySelector("#send-btn").click()');
+   await js('document.querySelector("#input").value="Screen capture stalls";document.querySelector("#input").dispatchEvent(new Event("input"));document.querySelector(".act[data-mode=assist]").click()');
    await until(async()=>(await state()).busy,'capture begins');await settled();captureHung=false;assert.equal(requests.length,beforePreparation);
    await post('Answering still works after capture failure.');await settled();
    // Continuous synthetic mic + system audio, while a response is in progress.

@@ -24,9 +24,10 @@ test('hidden startup reserves only the explicit show/hide recovery shortcut', ()
   assert.deepEqual(h.warnings, []);
 });
 
-test('hiding releases every action accelerator with the OS, including Command-Enter', () => {
+test('hiding releases every action accelerator with the OS, including Smart Assist', () => {
   const h = setup({ active: true }); h.controller.start();
   for (const name of ACTION_NAMES) assert.equal(h.state[name], true);
+  assert.equal(h.owned.has(DEFAULTS.say), false, 'Shift+Enter stays local to Cue');
   h.sync(false);
   assert.deepEqual([...h.owned.keys()], [DEFAULTS.hide]);
   assert.deepEqual(h.calls.filter(([kind]) => kind === 'unregister').map(([, key]) => key), ACTION_NAMES.map(name => DEFAULTS[name]));
@@ -42,17 +43,17 @@ test('showing reacquires actions without duplicating registrations or recovery b
 
 test('a queued callback after the window becomes unavailable never runs an action', () => {
   const h = setup({ active: true }); h.controller.start();
-  const queued = h.owned.get(DEFAULTS.say);
+  const queued = h.owned.get(DEFAULTS.assist);
   h.active(false); queued(); assert.deepEqual(h.fired, []);
-  h.sync(false); h.sync(true); h.owned.get(DEFAULTS.say)(); assert.deepEqual(h.fired, ['say']);
+  h.sync(false); h.sync(true); h.owned.get(DEFAULTS.assist)(); assert.deepEqual(h.fired, ['assist']);
 });
 
 test('another app owning a key is respected and retried only after reactivation', () => {
-  const h = setup({ active: true, unavailable: [DEFAULTS.say] }); h.controller.start();
-  assert.equal(h.state.say, false); assert.deepEqual(h.warnings, ['say']);
+  const h = setup({ active: true, unavailable: [DEFAULTS.assist] }); h.controller.start();
+  assert.equal(h.state.assist, false); assert.deepEqual(h.warnings, ['assist']);
   const count = h.calls.length; h.controller.sync(); assert.equal(h.calls.length, count);
-  h.sync(false); assert.ok(!h.calls.some(([kind, key]) => kind === 'unregister' && key === DEFAULTS.say));
-  h.sync(true); assert.deepEqual(h.warnings, ['say', 'say']);
+  h.sync(false); assert.ok(!h.calls.some(([kind, key]) => kind === 'unregister' && key === DEFAULTS.assist));
+  h.sync(true); assert.deepEqual(h.warnings, ['assist', 'assist']);
 });
 
 test('disposing releases all owned keys and rejects callbacks already queued', () => {

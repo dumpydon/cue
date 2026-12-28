@@ -10,6 +10,11 @@ for(let i=0;i<65;i++){
  const c=fixture.create();fixture.rename(c.id,['LeetCode practice','RAG research','Mathematics'][i]||'Practice conversation '+i);
  const ref=fixture.begin({user:'Explain problem '+i,mode:'ask',scope:'general'});fixture.finish(ref,{answer:'Use a small, worked example.\n\n```python\ndef solve(n):\n    return n * 2\n```'});ids.push(c.id);
 }
+fixture.activate(ids[1]);
+for (let n = 1; n < 65; n++) {
+ const ref = fixture.begin({ user: 'Example ' + n, mode: 'ask', scope: 'general' });
+ fixture.finish(ref, { answer: 'Synthetic answer ' + n });
+}
 fixture.activate(ids[0]);fixture.flush();
 fs.writeFileSync(path.join(profile,'meetings.json'),JSON.stringify([{id:'recording-one',title:'Weekly engineering call',startedAt:Date.now()-86400000,endedAt:Date.now()-86000000,summary:'Discussed a **graph traversal** approach.',transcript:Array.from({length:90},(_,i)=>({channel:i%2?'you':'them',text:'Synthetic recording line '+i,ts:i})),actionItems:[],keyPoints:[],decisions:[],followUp:[]}]));
 systemPreferences.getMediaAccessStatus=()=> 'denied';systemPreferences.askForMediaAccess=()=>{throw Error('Physical permissions forbidden');};desktopCapturer.getSources=()=>{throw Error('Physical capture forbidden');};
@@ -59,7 +64,7 @@ app.on('browser-window-created',(_,win)=>{
    await until(()=>js('!!document.querySelector(".library-menu:popover-open")'),'floating menu opens');
    const popup=await js('(()=>{const menu=document.querySelector(".library-menu:popover-open"),r=menu.getBoundingClientRect(),p=document.querySelector("#panel").getBoundingClientRect(),b=menu.querySelector("button").getBoundingClientRect();return {height:document.querySelector(".library-row").offsetHeight,scroll:document.querySelector("#sidebar-list").scrollHeight,inside:r.left>=p.left&&r.right<=p.right&&r.top>=p.top&&r.bottom<=p.bottom,hit:menu.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)),labels:[...menu.querySelectorAll("button")].map(b=>b.textContent),icons:menu.querySelectorAll(".library-glyph").length,color:getComputedStyle(menu.querySelector(".danger")).color}})()');
    assert.equal(popup.height,beforePopup.height,'popup never expands the chat row');assert.equal(popup.scroll,beforePopup.scroll,'popup never changes list scrolling');assert.ok(popup.inside);assert.ok(popup.hit,'top layer is clickable beyond the sidebar');
-   assert.deepEqual(popup.labels,['Rename','Pin','Delete']);assert.equal(popup.icons,3);assert.equal(popup.color,'rgb(255, 92, 100)');
+   assert.deepEqual(popup.labels,['Rename','Pin','Delete']);assert.equal(popup.icons,3);assert.equal(popup.color,'rgb(255, 133, 131)', 'Delete uses the default dark theme danger color');
    await screenshot('menu-wide');
    await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}))');assert.equal(await js('document.activeElement.textContent'),'Pin');
    await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}))');assert.equal(await js('document.activeElement.textContent'),'Delete');
@@ -75,14 +80,24 @@ app.on('browser-window-created',(_,win)=>{
    await js('document.querySelector("#input").value="Unsent DP follow-up";document.querySelector("#input").dispatchEvent(new Event("input"))');
    await search('RAG');await click(row(ids[1])+' .library-item');await until(async()=>(await state()).chat.id===ids[1],'direct activation');
    assert.equal(await js('document.querySelector("#input").value'),'');assert.equal(await js('document.querySelector("#sessions-scrim").classList.contains("hidden")'),true);
+   for (const count of [60, 65]) {
+    await click('.history-load-earlier');
+    await until(() => js('document.querySelectorAll(".response-group").length === ' + count), 'load page');
+   }
+   await js('document.querySelector("#messages").scrollTop = 86');
    await search('LeetCode');await click(row(ids[0])+' .library-item');await until(()=>js('document.querySelector("#input").value==="Unsent DP follow-up"'),'draft restored');
+   await search('RAG'); await click(row(ids[1])+' .library-item');
+   await until(() => js('document.querySelectorAll(".response-group").length === 65'), 'resume beyond two pages');
+   assert.equal(await js('document.querySelector("#messages").scrollTop'), 86);
+   await search('LeetCode'); await click(row(ids[0])+' .library-item');
+   await until(() => js('document.querySelector("#input").value==="Unsent DP follow-up"'), 'draft on second return');
    await menu(ids[0],'Delete');await until(async()=>(await state()).chat===null,'active trashed');
    await tab('trash');await until(()=>js('document.querySelectorAll(".library-restore").length===1'),'trash row');
    await click('.library-restore');await until(async()=>(await js('cue.chatsList({trash:true})')).length===0,'chat restored');
    await tab('chats');assert.equal((await js('cue.chatsList()'))[0].id,ids[0]);
    await tab('recordings');await click(row('recording-one')+' .library-item');await until(()=>js('!document.querySelector("#library-detail").hidden'),'recording reader');
    assert.equal(await js('document.querySelectorAll(".library-recording-turn").length'),60);
-   assert.equal(await js('getComputedStyle(document.querySelector(".library-recording-body")).color'),'rgb(230, 223, 234)');
+   assert.equal(await js('getComputedStyle(document.querySelector(".library-recording-body")).color'),'rgb(255, 255, 255)', 'Recording text uses the default theme foreground');
    await click('.library-recording-body > .library-action');assert.equal(await js('document.querySelectorAll(".library-recording-turn").length'),90);
    await screenshot('sidebar-recordings');
    await menu('recording-one','Delete');await until(()=>js('document.querySelector("#library-detail").hidden'),'reader closed after trash');

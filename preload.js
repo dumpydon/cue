@@ -1,5 +1,18 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const platform = process.platform;
+const passivePicker = platform === 'darwin'
+  ? require('./src/file-picker-preload').createPicker({ window, ipcRenderer })
+  : null;
+
+async function pick(kind) {
+  if (!passivePicker || !(await ipcRenderer.invoke('presence:get'))) return { native: true };
+  return passivePicker(kind);
+}
+
+async function importFile(kind, channel, cancelled, ...args) {
+  const selected = await pick(kind);
+  return selected ? ipcRenderer.invoke(channel, ...args, selected.token) : cancelled;
+}
 
 contextBridge.exposeInMainWorld('cue', {
   platform,
@@ -11,18 +24,34 @@ contextBridge.exposeInMainWorld('cue', {
   modelCatalog: (provider, force = false) => ipcRenderer.invoke('models:catalog', provider, force),
   meetingModesState: () => ipcRenderer.invoke('modes:state'),
   meetingModesMutate: (action, payload) => ipcRenderer.invoke('modes:mutate', action, payload),
-  meetingModePickFiles: id => ipcRenderer.invoke('modes:pick-files', id),
+  meetingModePickFiles: id => importFile('modes', 'modes:pick-files', { canceled: true }, id),
   meetingModeDropFiles: (id, files) => ipcRenderer.invoke('modes:attach-paths', id, Array.from(files).map(file => webUtils.getPathForFile(file))),
   whisperModels: () => ipcRenderer.invoke('whisper:models'),
   whisperModelDownload: (modelId) => ipcRenderer.invoke('whisper:model-download', modelId),
   whisperModelCancel: (modelId) => ipcRenderer.invoke('whisper:model-cancel', modelId),
   whisperModelDelete: (modelId) => ipcRenderer.invoke('whisper:model-delete', modelId),
-  whisperModelImport: (modelId) => ipcRenderer.invoke('whisper:model-import', modelId),
+  whisperModelImport: modelId => importFile('model', 'whisper:model-import', { cancelled: true }, modelId),
   platformInfo: () => ipcRenderer.invoke('platform:info'),
   protectionGet: () => ipcRenderer.invoke('protection:get'),
   protectionSet: (enabled) => ipcRenderer.invoke('protection:set', enabled),
   workspaceGet: () => ipcRenderer.invoke('workspace:get'),
   workspaceSet: followAll => ipcRenderer.invoke('workspace:set', followAll),
+  presenceGet: () => ipcRenderer.invoke('presence:get'),
+  presenceSet: enabled => ipcRenderer.invoke('presence:set', enabled),
+  convertImageAttachment: (bytes, quality) => ipcRenderer.invoke('attachment:convert-image', bytes, quality),
+  attachmentTextTokens: text => ipcRenderer.invoke('attachment:text-tokens', text),
+  encodeAttachment: (bytes, quality) => ipcRenderer.invoke('attachment:encode', bytes, quality),
+  attachmentIsDiskFile: file => !!webUtils.getPathForFile(file),
+  pickAttachment: async () => {
+    const selected = await pick('attachment');
+    if (!selected) return;
+    const input = document.getElementById('attachment-file');
+    if (selected.native) { input.click(); return; }
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([selected.bytes], selected.name));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+  },
   ask: payload => ipcRenderer.invoke('answer:ask', payload),
   answerState: () => ipcRenderer.invoke('answer:state'),
   cancelAnswer: requestId => ipcRenderer.invoke('answer:cancel', requestId),
@@ -34,6 +63,7 @@ contextBridge.exposeInMainWorld('cue', {
   micPcm: (arrayBuffer) => ipcRenderer.send('mic:pcm', arrayBuffer),
   systemPcm: (arrayBuffer) => ipcRenderer.send('system:pcm', arrayBuffer),
   setIgnoreMouse: (v) => ipcRenderer.send('mouse:ignore', v),
+  setKeyboardFocus: enabled => ipcRenderer.invoke('window:keyboard-focus', enabled),
   windowInteractionStart: (gesture) => ipcRenderer.send('window:interaction-start', gesture),
   windowInteractionEnd: () => ipcRenderer.send('window:interaction-end'),
   windowEnsureVisible: () => ipcRenderer.send('window:ensure-visible'),
@@ -47,6 +77,8 @@ contextBridge.exposeInMainWorld('cue', {
   chatSummary: () => ipcRenderer.invoke('chats:summary'),
   chatsList: options => ipcRenderer.invoke('chats:list', options),
   chatGet: (id, before) => ipcRenderer.invoke('chats:get', id, before),
+  chatInput: (chatId, exchangeId, kind) => ipcRenderer.invoke('chats:input', chatId, exchangeId, kind),
+  copyChatScreenshot: (chatId, exchangeId, index) => ipcRenderer.invoke('chats:copy-screenshot', chatId, exchangeId, index),
   chatMutate: (action, id, payload) => ipcRenderer.invoke('chats:mutate', action, id, payload),
   clearTranscript: () => ipcRenderer.invoke('transcript:clear'),
   copyAnswerText: text => ipcRenderer.invoke('answer:copy-text', text),
@@ -65,7 +97,7 @@ contextBridge.exposeInMainWorld('cue', {
   appLinkState: () => ipcRenderer.invoke('applink:state'),
   appLinkRevoke: (callerId) => ipcRenderer.invoke('applink:revoke', callerId),
   appLinkConsentRespond: (id, allowed) => ipcRenderer.send('applink:consent-response', { id, allowed }),
-  pickProfileDocument: () => ipcRenderer.invoke('profile:pickDocument'),
+  pickProfileDocument: () => importFile('profile', 'profile:pickDocument', { canceled: true }),
   quit: () => ipcRenderer.send('app:quit'),
   permissionsCheck: () => ipcRenderer.invoke('permissions:check'),
   permissionsShow: () => ipcRenderer.send('permissions:show'),
@@ -76,8 +108,8 @@ contextBridge.exposeInMainWorld('cue', {
   restart: () => ipcRenderer.send('app:restart'),
   log: (msg) => ipcRenderer.send('log', msg),
   on: (channel, cb) => {
-    const allowed = ['capture:state', 'llm:start', 'llm:token', 'llm:done', 'llm:error', 'status', 'transcript', 'transcript:restore', 'stt:interim', 'stt:final', 'stt:status', 'vad:state', 'applink:consent-request', 'hide:toggle', 'whisper:download-progress', 'whisper:models-changed', 'publik:state', 'slides:update'];
-    if (!['permissions:changed', 'protection:changed', 'workspace:changed', 'window:zoom-changed', 'ui:reveal', 'ui:open-settings', 'ui:open-sessions', 'models:changed', 'modes:changed', 'answer-thread:cleared', 'chats:active', 'chats:meta', 'chats:changed', 'transcript:removed', 'answer:state'].includes(channel) && !allowed.includes(channel)) return;
+    const allowed = ['window:hit-test', 'capture:state', 'llm:start', 'llm:inputs', 'llm:token', 'llm:done', 'llm:error', 'status', 'transcript', 'transcript:restore', 'stt:interim', 'stt:final', 'stt:status', 'vad:state', 'applink:consent-request', 'hide:toggle', 'whisper:download-progress', 'whisper:models-changed', 'publik:state', 'slides:update'];
+    if (!['permissions:changed', 'protection:changed', 'workspace:changed', 'window:zoom-changed', 'ui:reveal', 'ui:open-settings', 'ui:open-sessions', 'models:changed', 'modes:changed', 'answer-thread:cleared', 'chats:active', 'chats:meta', 'chats:changed', 'transcript:removed', 'answer:state', 'shortcut:assist', 'service:notice'].includes(channel) && !allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => cb(data));
   }
 });

@@ -1,5 +1,5 @@
 (function (root) {
-  function install({ cue, document = root.document, icon, onOpen = () => {} }) {
+  function install({ cue, document = root.document, icon, answerInputUI, onOpen = () => {} }) {
     const $ = selector => document.querySelector(selector);
     const scrim = $('#sessions-scrim'), content = $('#sessions-content');
     const back = $('#sessions-back'), refresh = $('#sessions-refresh'), done = $('#sessions-close');
@@ -24,7 +24,7 @@
     function cleanError(error) { return String(error?.message || error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''); }
     function date(value) { return value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Date unavailable'; }
     function metadata(item, kind) {
-      return kind === 'chats' ? `${date(item.updatedAt)} · ${item.count} answer${item.count === 1 ? '' : 's'}${item.active ? ' · Current chat' : ''}`
+      return kind === 'chats' ? `${root.CueAnswerInputs.formatTimestamp(item.updatedAt)} · ${item.count} answer${item.count === 1 ? '' : 's'}${item.active ? ' · Current chat' : ''}`
         : `${date(item.startedAt)} · ${item.turnCount} transcript turns${item.live ? ' · Listening now' : ''}`;
     }
     function message(text) { content.replaceChildren(element('p', 'sessions-empty', text)); }
@@ -48,7 +48,8 @@
       save.id = 'history-rename-save';
       const actions = element('div', 'history-actions'); actions.append(save, button('Cancel', () => { editing = null; return load(); }));
       form.append(label, input, actions); form.addEventListener('submit', event => { event.preventDefault(); save.click(); });
-      content.append(form); input.focus(); input.select();
+      content.append(form);
+      if (cue.platform !== 'darwin') { input.focus(); input.select(); }
     }
     function memoryEditor(chat) {
       editing = 'memory'; content.replaceChildren();
@@ -82,10 +83,16 @@
         editing = null; await load(); notice.textContent = 'Memory saved for this chat.';
       }); save.id = 'chat-memory-save';
       actions.append(save, button('Cancel', () => { editing = null; return load(); }));
-      form.append(rows, add, clear, actions); content.append(form); instructions.focus();
+      form.append(rows, add, clear, actions); content.append(form);
+      if (cue.platform !== 'darwin') instructions.focus();
     }
-    function chatTurn(exchange) {
+    function chatTurn(chatId, exchange) {
       const row = element('article', 'history-exchange');
+      row.dataset.exchangeId = exchange.id;
+      const time = root.CueAnswerInputs.timestamp(exchange.createdAt);
+      time.className = 'session-meta answer-input-time'; row.append(time);
+      const sources = answerInputUI.create(chatId, exchange);
+      if (sources) row.append(sources);
       row.append(element('div', 'session-speaker', 'You'), element('p', 'history-user-text', exchange.user));
       if (exchange.assistant) {
         row.append(element('div', 'session-speaker', 'Cue'));
@@ -117,12 +124,12 @@
         element('p', 'history-help', 'Estimated text input stays below 2× the same fresh prompt, with at most 1,800 added tokens. Actual cost varies by model, output, reasoning and cache pricing.'));
       if (!chat.exchanges.length) content.append(element('p', 'sessions-empty', 'No messages yet. Continue this chat to ask a question.'));
       const turns = element('div', 'history-exchanges');
-      chat.exchanges.forEach(exchange => turns.append(chatTurn(exchange)));
+      chat.exchanges.forEach(exchange => turns.append(chatTurn(chat.id, exchange)));
       let offset = chat.offset;
       const older = button('Load earlier messages', async () => {
         const next = await cue.chatGet(chat.id, offset); offset = next.offset;
         const height = content.scrollHeight, top = content.scrollTop;
-        const fragment = document.createDocumentFragment(); next.exchanges.forEach(e => fragment.append(chatTurn(e)));
+        const fragment = document.createDocumentFragment(); next.exchanges.forEach(e => fragment.append(chatTurn(chat.id, e)));
         turns.prepend(fragment); older.hidden = offset === 0; content.scrollTop = top + content.scrollHeight - height;
       }); older.id = 'history-load-earlier'; older.hidden = !offset;
       content.append(older, turns);
@@ -227,9 +234,16 @@
     $('#sessions-btn').addEventListener('click', () => open());
     cue.on('ui:open-sessions', () => open());
     cue.on('chats:changed', () => { if (!scrim.classList.contains('hidden') && !editing && !selectedId) void load(); });
+    cue.on('llm:inputs', ({ chatId, exchangeId, inputs }) => {
+      if (selectedKind !== 'chats' || selectedId !== chatId || scrim.classList.contains('hidden')) return;
+      const row = [...content.querySelectorAll('.history-exchange')].find(node => node.dataset.exchangeId === exchangeId);
+      if (!row || row.querySelector('.answer-inputs')) return;
+      const sources = answerInputUI.create(chatId, { id: exchangeId, inputs });
+      if (sources) row.firstElementChild.after(sources);
+    });
     scrim.addEventListener('click', event => { if (event.target === scrim) close(); });
     document.addEventListener('keydown', event => {
-      if (scrim.classList.contains('hidden')) return;
+      if (scrim.classList.contains('hidden') || answerInputUI.isViewerOpen()) return;
       if (event.key === 'Escape') { event.preventDefault(); close(); return; }
       if (event.key !== 'Tab') return;
       const focusable = [...$('#sessions').querySelectorAll('button:not([disabled]), input, textarea, [tabindex="0"]')].filter(node => node.getClientRects().length && !node.closest('[hidden]'));

@@ -51,8 +51,7 @@ process.on('uncaughtException', fail); process.on('unhandledRejection', fail);
 app.on('browser-window-created', (_event, win) => {
   let visible = true;
   win.hide();
-  win.showInactive = () => {};
-  win.show = () => { visible = true; win.emit('show'); };
+  win.showInactive = win.show = () => { visible = true; win.emit('show'); };
   win.hide = () => { visible = false; win.emit('hide'); };
   win.isVisible = () => visible;
   win.focus = () => {};
@@ -61,7 +60,7 @@ app.on('browser-window-created', (_event, win) => {
     if (!win.webContents.getURL().endsWith('/renderer/index.html')) return;
     try {
       const wc = win.webContents, js = code => wc.executeJavaScript(code, true);
-      await until(() => js('!!window.CueListening && !!document.querySelector("#messages .ai-text")'), 'renderer initialization');
+      await until(() => js('!!window.CueListening && !!document.querySelector("#messages .ai-text, #messages .chat-empty")'), 'renderer initialization');
       assert.equal(await js('window.cue.settingsGet().then(s=>Object.values(s.apiKeys).every(key=>!key))'), true);
       // Fresh launches now default to incognito. Enter visible mode explicitly
       // for the native tray checks, and verify the warning light follows it.
@@ -121,6 +120,8 @@ app.on('browser-window-created', (_event, win) => {
       await until(() => js("!document.querySelector('#settings-scrim').classList.contains('hidden')"), 'tray preferences');
       await js("document.querySelector('#s-close').click()"); await pause(100);
       item('sessions').click();
+      await until(() => js("!document.querySelector('#sessions-scrim').classList.contains('hidden')"), 'tray history');
+      await js("document.querySelector('#sessions [data-tab=recordings]').click()");
       await until(() => js("document.querySelectorAll('.session-card').length===1"), 'saved session list');
       await screenshot('sessions-list');
       await js("document.querySelector('.session-card').click()");
@@ -131,7 +132,9 @@ app.on('browser-window-created', (_event, win) => {
       await js("document.querySelector('#sessions-close').click()");
       ipcMain.removeHandler('sessions:list'); ipcMain.handle('sessions:list', () => []);
       item('sessions').click();
-      await until(() => js("document.querySelector('#sessions-content').textContent.includes('No saved sessions')"), 'empty session state');
+      await until(() => js("!document.querySelector('#sessions-scrim').classList.contains('hidden')"), 'tray history');
+      await js("document.querySelector('#sessions [data-tab=recordings]').click()");
+      await until(() => js("document.querySelector('#sessions-content').textContent.includes('No saved recordings')"), 'empty session state');
       await js("document.querySelector('#sessions-close').click()");
       await js('window.CueListening.toggle=async()=>{window.menuListeningCalls=(window.menuListeningCalls||0)+1; return false;}; void 0;');
       item('listening').click();

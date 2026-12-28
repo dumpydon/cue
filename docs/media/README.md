@@ -6,7 +6,7 @@
 
 ## Development workspace previews
 
-These are captures of the Cue desktop app’s development renderer on macOS, made on 21 December 2026. They show the interface in development, not the signed contents of the downloadable v0.4.17 preview. The public release and website have not changed as part of this documentation update.
+These are captures of the Cue desktop app’s development renderer on macOS, made on 21 December 2026. The 0.4.18 preview includes this workspace. These sample views predate the latest toolbar changes and may differ from your selected theme.
 
 | Asset | View | Sample content |
 | --- | --- | --- |

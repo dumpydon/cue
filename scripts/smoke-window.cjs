@@ -49,6 +49,12 @@ process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 
 app.on('browser-window-created', (_event, win) => {
+  const mouseStates = [];
+  const setIgnoreMouseEvents = win.setIgnoreMouseEvents.bind(win);
+  win.setIgnoreMouseEvents = (ignore, options) => {
+    setIgnoreMouseEvents(ignore, options);
+    mouseStates.push(ignore);
+  };
   win.protectionCalls = [];
   const setContentProtection = win.setContentProtection.bind(win);
   win.setContentProtection = enabled => { setContentProtection(enabled); win.protectionCalls.push(enabled); };
@@ -128,15 +134,17 @@ app.on('browser-window-created', (_event, win) => {
           return js(`(() => {
             const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect();
               return { x:r.x, y:r.y, width:r.width, height:r.height }; };
-            const outline = getComputedStyle(document.querySelector('#panel-wrap > .incognito-outline'));
-            const dots = getComputedStyle(document.querySelector('#panel-wrap > .incognito-outline rect'));
+            const outlineNode = document.querySelector('#panel-wrap > .incognito-outline');
+            outlineNode.getAnimations().forEach(animation => animation.finish());
+            const outline = getComputedStyle(outlineNode);
+            const dots = getComputedStyle(document.querySelector('#panel-wrap > .incognito-outline path'));
             const light = document.querySelector('#protection-dot'), lightStyle = getComputedStyle(light);
             return { frame:rect('#panel-wrap'), panel:rect('#panel'), toolbar:rect('#toolbar'),
               button:rect('#protection-btn'), light:rect('#protection-dot'),
               lightColor:lightStyle.backgroundColor, lightGlow:lightStyle.boxShadow,
               lightPointerEvents:lightStyle.pointerEvents, lightLabel:light.getAttribute('aria-label'),
               outline:rect('#panel-wrap > .incognito-outline'),
-              path:rect('#panel-wrap > .incognito-outline rect'),
+              path:rect('#panel-wrap > .incognito-outline path'),
               font:getComputedStyle(document.querySelector('.ai-text')).fontSize,
               hidden:document.documentElement.classList.contains('incognito-mode'),
               diameter:dots.strokeWidth, spacing:dots.strokeDasharray, color:dots.stroke,
@@ -252,6 +260,30 @@ app.on('browser-window-created', (_event, win) => {
         return win.getBounds();
       }
 
+      // A stationary pointer gets no mousemove when a window reappears or a
+      // keyboard command toggles the panel. Check the native routing decision.
+      const center = await point('#messages');
+      const gap = { x: 10, y: center.y };
+      async function revealAt(local, ignore) {
+        win.hide();
+        const bounds = win.getContentBounds();
+        cursor = { x: bounds.x + local.x, y: bounds.y + local.y };
+        win.showInactive();
+        await until(() => mouseStates.at(-1) === ignore, 'hit test on reveal at ' + JSON.stringify(local));
+      }
+      await revealAt(gap, true);
+      await revealAt(center, false);
+      wc.send('hide:toggle', {});
+      await until(() => mouseStates.at(-1) === true, 'collapsed chat releases its empty area');
+      wc.send('hide:toggle', {});
+      await until(() => mouseStates.at(-1) === false, 'expanded chat accepts a stationary click');
+
+      const consent = require('../src/applink').requestConsent(
+        { callerName: 'Local test', scope: 'read' }, { getWindow: () => win });
+      assert.equal(await js("!document.querySelector('#consent-scrim').classList.contains('hidden')"), true);
+      await js("document.querySelector('#cs-deny').click()");
+      assert.equal(await consent, false, 'a background request still prompts and respects denial');
+
       // The old implementation only moved from the top bar. Exercise blank
       // answer space, panel padding, composer padding and settings headings.
       await js("document.querySelector('#messages').replaceChildren()");
@@ -317,11 +349,26 @@ app.on('browser-window-created', (_event, win) => {
       await reset();
       const smart = await point('#smart-toggle');
       const wasSmart = await js("document.querySelector('#smart-toggle').classList.contains('on')");
+      await press(smart);
+      const pressedAt = mouseStates.length;
+      input('mouseMove', gap, { modifiers: ['leftButtonDown'] });
+      await pause(50);
+      assert.ok(!mouseStates.slice(pressedAt).includes(true), 'a held control keeps its release over a gap');
+      await release(gap);
+      await until(() => mouseStates.at(-1) === true, 'gutter is click-through again after release');
+      assert.equal(await js("document.querySelector('#smart-toggle').classList.contains('on')"), wasSmart);
       await press(smart); await release(smart);
       assert.equal(await js("document.querySelector('#smart-toggle').classList.contains('on')"), !wasSmart);
       assert.deepEqual(win.getBounds(), initial);
       const inputPoint = await point('#input');
       await press(inputPoint); await release(inputPoint);
+      if (process.platform === 'darwin') {
+        assert.equal(win.isFocusable(), false, 'a plain click in the composer keeps other apps active');
+        const edit = await point('#type-in-cue');
+        await press(edit); await release(edit);
+        await until(() => win.isFocused(), 'explicit typing activation');
+        assert.equal(win.isFocusable(), true);
+      }
       wc.insertText('Typing still works');
       assert.equal(await js("document.querySelector('#input').value"), 'Typing still works');
       assert.deepEqual(win.getBounds(), initial);
@@ -367,9 +414,19 @@ app.on('browser-window-created', (_event, win) => {
         await until(() => review.isDestroyed(), 'return from permission review');
         assert.equal(BrowserWindow.getAllWindows().length, 1);
       }
-      input('mouseWheel', answer, { deltaX: 0, deltaY: -150, canScroll: true });
-      await pause(70);
+      const feedCenter = await point('#messages');
+      input('mouseMove', feedCenter);
+      input('mouseWheel', feedCenter, { deltaX: 0, deltaY: -150, canScroll: true });
+      await js(`new Promise(resolve => {
+        const deadline = performance.now() + 1500;
+        function check() {
+          if (document.querySelector('#messages').scrollTop > 0 || performance.now() >= deadline) resolve();
+          else requestAnimationFrame(check);
+        }
+        check();
+      })`);
       assert.ok(await js("document.querySelector('#messages').scrollTop > 0"), 'responses scroll');
+      assert.equal(mouseStates.at(-1), false, 'scrolling the feed leaves input routed to Cue');
 
       // At minimum size, long answers and multi-line input cannot push the
       // composer or Stop/Hide/Quit off screen.
