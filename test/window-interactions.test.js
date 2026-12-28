@@ -123,13 +123,14 @@ test('only deliberate presses in writable fields can start a keyboard session', 
 
 test('a late grant cannot resurrect a cancelled, hidden or blurred field', async () => {
   for (const type of ['pointercancel', 'visibilitychange', 'blur', 'focusout']) {
-    const pending = Promise.withResolvers();
-    const h = harness({ grant: enabled => enabled ? pending.promise : Promise.resolve(false) });
+    let resolveGrant;
+    const pending = new Promise(resolve => { resolveGrant = resolve; });
+    const h = harness({ grant: enabled => enabled ? pending : Promise.resolve(false) });
     h.edit();
     h.emit('pointerdown', { target: h.target({ editable: true }) });
     h.document.hidden = type === 'visibilitychange';
     h.emit(type, {}, type === 'blur' ? h.window : h.document);
-    pending.resolve(true);
+    resolveGrant(true);
     await settleFocus();
     assert.equal(h.html.dataset.keyboardFocus, 'passive', type);
     assert.deepEqual(h.focusCalls, [true, false]);
