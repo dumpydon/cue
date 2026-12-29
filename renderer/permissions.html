@@ -274,7 +274,7 @@
 
         // Mic
         rowMic.className = 'perm-row no-drag ' + (micOk ? 'granted' : 'denied');
-        statusMic.textContent = micOk ? 'Granted' : (status.mic === 'not-determined' ? 'Not yet requested' : 'macOS reports access unavailable');
+        statusMic.textContent = micOk ? 'Granted' : (status.mic === 'not-determined' ? 'Not yet requested' : 'Microphone access unavailable');
         statusMic.className = 'perm-status ' + (micOk ? 'ok' : 'bad');
         badgeMic.textContent = micOk ? '✓' : '✗';
         badgeMic.className = 'perm-badge ' + (micOk ? 'ok' : 'bad');
@@ -313,6 +313,12 @@
       // per-app "Screen Recording" privacy pane the way macOS does, so that
       // button lands on the general Privacy & security page instead.
       const isWin = cue.platform === 'win32';
+      if (isWin) {
+        document.querySelector('.perm-desc').textContent = 'To transcribe your voice, let desktop apps access the microphone in Windows Settings. Typed chat and file attachments work without it.';
+        document.querySelector('.perm-note').textContent = 'For call audio, enable Meeting audio in Cue under Settings → Audio. After changing microphone access, choose Check Again.';
+        rowScreen.hidden = true;
+        rowScreen.style.display = 'none';
+      }
       btnMic.addEventListener('click', () => {
         cue.openPane(isWin
           ? 'ms-settings:privacy-microphone'
@@ -345,7 +351,7 @@
       cue.permissionsDetails().then(info => {
         details = info;
         const signing = info.signing.stable ? 'Stable signing identity' : info.signing.kind === 'ad-hoc' ? 'Development signing changes identity after a rebuild' : 'Signing identity unavailable';
-        document.getElementById('permission-app-details').textContent = 'Cue ' + info.version + ' · ' + signing + '\n' + info.executable;
+        document.getElementById('permission-app-details').textContent = 'Cue ' + info.version + (isWin ? ' · Windows' : ' · ' + signing) + '\n' + info.executable;
         if (latestStatus) updateUI(latestStatus);
       }).catch(() => { document.getElementById('permission-app-details').textContent = 'App details unavailable.'; });
 

@@ -460,7 +460,7 @@ function createWindow() {
     transparent: true,
     hasShadow: false,
     resizable: true,
-    skipTaskbar: true,
+    skipTaskbar: !isWindows,
     alwaysOnTop: true,
     // Apply the stored mode before the window can receive a click.
     ...(isMac ? { focusable: savedSettings.uncannyPresence === false } : {}),
@@ -473,13 +473,6 @@ function createWindow() {
       sandbox: false
     }
   };
-
-  // Fix 1: On Windows, set type:'toolbar' which sets WS_EX_TOOLWINDOW.
-  // This removes the window from Alt+Tab AND the taskbar entirely.
-  // On macOS, this is not needed (dock hiding + Mission Control handle it).
-  if (isWindows) {
-    winOptions.type = 'toolbar';
-  }
 
   // AppKit needs an accessory app when creating a window. Switch to passive
   // immediately after construction, before showing the first frame.
@@ -1668,11 +1661,6 @@ ipcMain.handle('whisper:model-import', async (event, modelId, token) => {
   send('whisper:models-changed', { modelId });
   return result;
 });
-ipcMain.handle('platform:info', () => ({
-  platform: process.platform,
-  winBuild: WIN_BUILD,
-  winSupportsContentProtection: WIN_SUPPORTS_CONTENT_PROTECTION
-}));
 ipcMain.handle('transcript:clear', () => {
   activeAnswer?.cancel('ANSWER_CONTEXT_CHANGED', 'Answer stopped because the conversation was cleared.');
   if (meetingMemory) meetingMemory.end().catch(() => {}); // it stays in history with its notes
@@ -2078,22 +2066,13 @@ function launchApp() {
   // started"), and also invoked this one-time `callback` a SECOND time. Never pass a
   // boolean on any platform, and invoke `callback` from exactly one place.
   //
-  // 2. On macOS the grant is not free: the only route to system audio is a
-  // ScreenCaptureKit session over a real display, so while it is held open macOS paints
-  // its screen-recording indicator and names cue under Control Center's "Currently
-  // Sharing" — pixels every screen-share viewer sees. Nothing app-side suppresses it
-  // (an audio-only grant is rejected by Chromium; a window source lights the same
-  // indicator), so the honest answer is consent: never open that session on macOS
-  // unless the user switched Meeting audio on in Settings > Audio. This guard is the
-  // enforcement point and holds even if another renderer path calls getDisplayMedia.
+  // Check the saved preference here as well as in the renderer. The user
+  // can disable meeting audio while a display request is still pending.
   session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
-    // The macOS consent gate resolves to an empty source list instead of invoking the
-    // one-time reply itself, so this handler keeps exactly one invocation site.
-    // test/display-media-audio.test.js counts them, because a second site is how the
-    // "One-time callback was called more than once" bug happened before.
-    const allowed = !isMac || Boolean(store.getSettings().meetingAudio);
+    const allowed = store.getSettings().meetingAudio === true;
     (allowed ? desktopCapturer.getSources({ types: ['screen'] }) : Promise.resolve([]))
-      .then((sources) => (sources.length ? { video: sources[0], audio: 'loopback' } : undefined))
+      .then((sources) => (sources.length && store.getSettings().meetingAudio === true
+        ? { video: sources[0], audio: 'loopback' } : undefined))
       .catch((err) => {
         console.error('[main] system audio: desktopCapturer.getSources failed:', err);
         return undefined;
@@ -2162,6 +2141,7 @@ app.whenReady().then(async () => {
   screen.on('display-metrics-changed', onDisplayChange);
   const userDataPath = app.getPath('userData');
   app.setName('Cue');
+  if (isWindows) app.setAppUserModelId('com.cue.overlay');
   app.setPath('userData', userDataPath); // retain the existing profile and keys
 
   // Capture permissions gate capture features, never the window itself.

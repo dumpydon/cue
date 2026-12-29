@@ -108,7 +108,8 @@
   function updatePermissionState(status) {
     const ready = status.mic === 'granted' && status.screen === 'granted';
     $('#permissions-btn').classList.toggle('hidden', ready);
-    $('#permissions-btn').title = ready ? 'Capture access is ready' : 'Review capture access. If already enabled in macOS, restart Cue.';
+    $('#permissions-btn').title = ready ? 'Capture access is ready'
+      : isWindows ? 'Review microphone access in Windows Settings.' : 'Review capture access. If already enabled in macOS, restart Cue.';
   }
   cue.on('permissions:changed', updatePermissionState);
   const assistButton = $('.act[data-mode="assist"]');
@@ -1090,7 +1091,7 @@
         showStatus('No microphone was found. Plug one in, or pick a default input device in your OS sound settings, then try again.');
       } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
         showStatus(isWindows
-          ? 'Microphone permission was denied. Settings → Privacy & security → Microphone → allow cue, then try again.'
+          ? 'In Windows microphone settings, turn on Microphone access and let desktop apps access your microphone. Then try again.'
           : 'Microphone permission was denied. System Settings → Privacy & Security → Microphone → allow cue, then try again.');
       } else if (name === 'NotReadableError' || name === 'TrackStartError') {
         showStatus('The microphone could not be started — another application may be using it exclusively. Close other apps using the mic and try again.');
@@ -1125,13 +1126,9 @@
     // capture:state handler. getDisplayMedia is async, so `if (sysStream) return` alone loses the
     // race and can open a second loopback stream that is then orphaned.
     if (sysStream || sysStarting) return;
-    // macOS: asking for meeting audio means asking for a display-capture session, and
-    // that session puts the OS screen-recording indicator on the menu bar for the whole
-    // call. Default to staying invisible; the user opts in in Settings > Audio.
-    if (isMac && !(settings && settings.meetingAudio)) {
+    if (settings?.meetingAudio !== true) {
       audioActivity.setSource('them', 'disabled');
-      cue.log('system audio: meeting audio is off on macOS -- no display-capture session opened');
-      showStatus('Meeting audio is off, so cue stays invisible. macOS shows a screen-recording indicator whenever an app captures system audio; turn Meeting audio on in Settings \u203a Audio if you want the other side transcribed.');
+      cue.log('system audio: disabled in Settings');
       return;
     }
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
@@ -1154,7 +1151,7 @@
         cue.log('system audio: no loopback track on this platform');
         stream.getTracks().forEach((t) => t.stop());
         showStatus(cue.platform === 'win32'
-          ? 'No system-audio loopback track detected. Make sure "Share audio" is checked in the screen share dialog, and that your audio device is not in exclusive mode.'
+          ? 'No call audio was available. Check the output device in Windows Sound settings and try again.'
           : 'No system-audio loopback track detected. Meeting audio needs macOS 14.4+ — your screen and microphone still work.');
         return;
       }
@@ -1875,7 +1872,7 @@
     if (meetingAudioNote) {
       meetingAudioNote.textContent = isMac
         ? 'macOS can only capture system audio through a screen-capture session. While this is on, the menu bar shows the screen-recording indicator and Control Center lists cue under \u201cCurrently Sharing\u201d \u2014 visible to everyone you screen-share with. Off by default; your microphone, screen capture and answers are unaffected.'
-        : 'Transcribes the other participants alongside your microphone. This platform\u2019s loopback capture shows no recording indicator.';
+        : 'When enabled, Cue can transcribe audio playing through your output device, including other apps. Turn this off for microphone-only sessions.';
     }
     document.querySelectorAll('#stt-provider-seg button').forEach((button) => {
       button.classList.toggle('on', button.dataset.sttProvider === (settings.sttProvider || 'auto'));
@@ -2298,13 +2295,10 @@
   // ---- onboarding / first-run tutorial -----------------------------------
   const obScrim = $('#onboard-scrim');
   const permissionHelp = isWindows
-    ? 'cue needs permission to see and hear. Open Windows Privacy & security settings, allow <strong>Microphone</strong> and <strong>Screen recording</strong> for cue, then come back here.'
-    : 'cue needs two macOS permissions. Click each button, turn <strong>cue</strong> ON in the window that opens, then come back here.';
+    ? 'Typed chat and file attachments work without a microphone. For voice, turn on <strong>Microphone access</strong> and <strong>Let desktop apps access your microphone</strong> in Windows Settings. Enable Meeting audio in Cue’s Audio tab to include sound from other apps.'
+    : 'Allow Microphone for your voice and Screen Recording for screenshots or meeting audio. Review both in macOS System Settings.';
   const permissionButtons = isWindows
-    ? [
-        { label: 'Open Microphone settings', action: () => cue.openPane('ms-settings:privacy-microphone') },
-        { label: 'Open Screen recording settings', action: () => cue.openPane('ms-settings:privacy-screenrecorder') }
-      ]
+    ? [{ label: 'Open Microphone settings', action: () => cue.openPane('ms-settings:privacy-microphone') }]
     : [
         { label: 'Open Microphone settings', action: () => cue.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone') },
         { label: 'Open Screen Recording settings', action: () => cue.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture') }
@@ -2316,18 +2310,18 @@
     {
       icon: '👋',
       title: 'Welcome to cue',
-      body: 'cue is a private AI copilot that floats over your screen. It can see your screen, hear your meetings, and help you answer questions – while staying hidden from screen shares.'
+      body: 'Ask a question, attach a file, or choose Smart assist to include your screen. Start a session when you want Cue to transcribe a conversation.'
     },
     {
       icon: '🔐',
-      title: 'Allow cue to see & hear',
-      body: permissionHelp + '<ul><li><strong>Microphone</strong> – to hear you</li><li><strong>Screen recording</strong> – to see your screen and hear your meeting</li></ul>',
+      title: 'Choose what to share',
+      body: permissionHelp,
       buttons: permissionButtons
     },
     {
       icon: '⚙️',
       title: 'Connect an AI provider',
-      body: 'cue uses API keys for <span class="hl">Cerebras API</span> and options to enable real-time transcription via a local or hosted transcription model.',
+      body: 'Open Settings → API Keys to add your provider and choose your chat models. Under Audio, choose local or cloud transcription.',
       buttons: [{ label: 'Configure cue settings', action: () => { finishOnboard(); openSettings(); } }]
     },
     {
@@ -2454,7 +2448,6 @@
   (async function boot() {
     settings = await cue.settingsGet();
     appearanceUI.apply(settings.appearanceTheme);
-    const platformInfo = await cue.platformInfo();
     publikState = await cue.publikState();
     // A build with no app token never shows the option, and keeps the BYO
     // onboarding card. With one, the "Connect an AI provider" card becomes the
@@ -2463,17 +2456,6 @@
 
     // R6: smart tooltip
     updateSmartTooltip();
-    // Fix 3: Adjust permission buttons based on actual Windows version.
-    // ms-settings:privacy-screenrecorder only exists on Windows 11.
-    // On Windows 10, screen capture needs no permission — so replace the button
-    // with a more helpful note instead of an invalid settings link.
-    if (isWindows && platformInfo.winBuild > 0 && platformInfo.winBuild < 22000) {
-      // Windows 10: update the onboarding screen recording button to be more helpful
-      const ob = OB_STEPS[1];
-      ob.buttons = ob.buttons.filter((b) => !b.label.toLowerCase().includes('screen'));
-      ob.body = 'cue needs microphone permission to hear you. Click the button below to open Windows microphone settings and allow cue.<br><br><strong>Screen capture works automatically on Windows 10</strong> — no additional permission needed.<ul><li><strong>Microphone</strong> — to hear you</li><li><strong>Screen recording</strong> — works automatically on Windows 10</li></ul>';
-    }
-
     smartBtn.classList.toggle('on', !!settings.smart);
     const bootChatRevision = chatRevision;
     try { const snapshot = await cue.chatsState(); if (chatRevision === bootChatRevision) restoreChat(snapshot); }

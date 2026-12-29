@@ -1,0 +1,78 @@
+name: Windows developer preview
+on:
+  push:
+    branches: ['windows-preview/**']
+    tags: ['v*-windows-preview.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the x64 installer and unpacked ZIP
+        run: npm run dist:win
+      - name: Install, launch, reopen and uninstall in a clean profile
+        run: ./scripts/check-windows-build.ps1
+      - name: Run Windows interaction tests with synthetic inputs
+        shell: pwsh
+        run: |
+          foreach ($test in 'shortcuts','audio-context','answer-format','response-context','chat-sidebar','model-picker') {
+            Write-Host "Testing $test"
+            node_modules/.bin/electron.cmd "scripts/smoke-$test.cjs"
+            if ($LASTEXITCODE -ne 0) { throw "Failed Windows interaction test: $test" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          path: |
+            dist/cue-*-windows-x64-setup.exe
+            dist/cue-*-windows-x64.zip
+            dist/SHA256SUMS.txt
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'dumpydon/cue'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish only the verified files for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-windows-preview\.[0-9]+$ ]]
+          version="${BASH_REMATCH[1]}"
+          prefix="cue-$version-windows-x64"
+          sha256sum --check SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 2
+          test -s "$prefix-setup.exe" && test -s "$prefix.zip"
+          cat > notes.md <<EOF
+          The first Windows x64 preview of Cue for Intel and AMD PCs. Choose **$prefix-setup.exe** for a per-user installation or extract **$prefix.zip** and open **cue.exe** from the extracted folder. Both include the local Whisper runtime. Download a speech model separately if you use local transcription.
+
+          **This preview is unsigned.** Windows may show an unknown publisher or SmartScreen warning. Only use a trusted download, verify the SHA-256 checksum and follow your device’s security policy.
+
+          Enter sends your question and attachments. Alt + Shift + Enter adds a screenshot. Ctrl + Enter inserts a line break. Meeting audio is opt-in. Windows uses the standard keyboard focus and file picker. The macOS-only ghost button, all-desktops switch and Spotlight controls are absent.
+
+          [Install guide](https://cue.dumpydon.workers.dev/install/) · [Source revision](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) · [Mac downloads](https://cue.dumpydon.workers.dev/install/#mac)
+          EOF
+          gh release create "$TAG" "$prefix-setup.exe" "$prefix.zip" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "Cue $version for Windows — Developer Preview" --notes-file notes.md

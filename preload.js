@@ -31,7 +31,6 @@ contextBridge.exposeInMainWorld('cue', {
   whisperModelCancel: (modelId) => ipcRenderer.invoke('whisper:model-cancel', modelId),
   whisperModelDelete: (modelId) => ipcRenderer.invoke('whisper:model-delete', modelId),
   whisperModelImport: modelId => importFile('model', 'whisper:model-import', { cancelled: true }, modelId),
-  platformInfo: () => ipcRenderer.invoke('platform:info'),
   protectionGet: () => ipcRenderer.invoke('protection:get'),
   protectionSet: (enabled) => ipcRenderer.invoke('protection:set', enabled),
   workspaceGet: () => ipcRenderer.invoke('workspace:get'),

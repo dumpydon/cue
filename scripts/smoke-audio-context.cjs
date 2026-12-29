@@ -139,7 +139,7 @@ app.on('browser-window-created', (_event, win) => {
       assert.ok(sockets.every(socket => socket.readyState === 3));
       assert.equal(await meterState('you'), 'off'); assert.equal(await meterState('them'), 'off');
       await js('fixtures.getMic=navigator.mediaDevices.getUserMedia; fixtures.getCall=navigator.mediaDevices.getDisplayMedia; true');
-      if (process.platform === 'darwin') {
+      {
         await js('document.querySelector(\'#meeting-audio-seg [data-meeting-audio="off"]\').click(); window.cue.settingsSet({sttProvider:"openai",meetingAudio:false})');
         const count = await js('fixtures.contexts.length');
         await js('window.CueListening.toggle()');

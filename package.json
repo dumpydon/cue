@@ -8,7 +8,6 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "postinstall": "node scripts/rename-electron.js",
     "prepare:whisper": "node scripts/prepare-whisper-runtime.js",
     "verify:whisper-runtime": "node scripts/verify-whisper-runtime.js",
     "pack": "electron-builder --dir",
@@ -16,7 +15,7 @@
     "dist:mac": "electron-builder --mac zip --x64 --arm64",
     "dist:mac:x64": "electron-builder --mac zip --x64",
     "dist:mac:arm64": "electron-builder --mac zip --arm64",
-    "dist:win": "electron-builder --win",
+    "dist:win": "electron-builder --win --x64 --publish never",
     "pack:win": "electron-builder --win --dir",
     "dist:linux": "electron-builder --linux AppImage --x64",
     "dist:linux:arm64": "electron-builder --linux AppImage --arm64",
@@ -37,7 +36,6 @@
     "esbuild": "0.28.2",
     "extract-zip": "^2.0.1",
     "pdfjs-dist": "4.10.38",
-    "resedit": "^3.0.2",
     "tar": "^7.5.22"
   },
   "engines": {

@@ -68,12 +68,13 @@ module.exports = {
   },
   win: {
     icon: "build-resources/icon.ico",
-    target: [{ target: "nsis", arch: ["x64"] }],
-    artifactName: "${productName}-win-${arch}.${ext}",
+    target: ["nsis", "zip"].map(target => ({ target, arch: ["x64"] })),
+    artifactName: "cue-${version}-windows-${arch}.${ext}",
   },
   // A per-user install with a visible directory step: cue is a personal overlay,
   // not a machine-wide service, so it should never need an elevation prompt.
   nsis: {
+    artifactName: "cue-${version}-windows-${arch}-setup.${ext}",
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
