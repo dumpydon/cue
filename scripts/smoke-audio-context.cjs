@@ -88,6 +88,8 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(await js("document.querySelector('#send-btn').getBoundingClientRect().bottom <= document.querySelector('#panel').getBoundingClientRect().bottom"), true, 'live captions do not push send controls outside a small window');
       assert.equal(await js("document.querySelector('#audio-activity').getBoundingClientRect().right < document.querySelector('#new-answer-thread').getBoundingClientRect().left"), true, 'input meters fit beside the thread control');
       win.setSize(1120, 360); await pause(80);
+      win.webContents.send('status', { message: 'A status message can span several lines. '.repeat(10) });
+      await until(() => js('!!document.querySelector("#cue-status.show")'), 'concurrent long status');
       await js(`document.querySelector('#input').value='A long multi-line question.\\n'.repeat(15); document.querySelector('#input').dispatchEvent(new Event('input'))`);
       const compact = await js(`Object.fromEntries(['#panel','#messages','#composer','#input-area','.interim-transcript','#answer-thread-bar'].map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [selector,{top:r.top,bottom:r.bottom,height:r.height}]}))`);
       assert.ok(compact['#messages'].height >= 24, 'small live-call overlay retains visible answer space with multiline input: ' + JSON.stringify(compact));

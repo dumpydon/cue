@@ -559,7 +559,7 @@ function createWindow() {
     // session (RDP / Cloud PC / VM console) — see WIN_IS_LOCAL_CONSOLE_SESSION.
     if (isWindows && !process.env.CUE_NO_PROTECT && !WIN_IS_LOCAL_CONSOLE_SESSION) {
       send('status', {
-        message: 'Heads up: screen-share hiding is off for this session (remote desktop / cloud PC / VM sessions can render the window invisible to you as well when it is on). The window will be visible in screen shares here.'
+        message: 'Remote session. Cue may appear in screen shares.'
       });
     }
   });
@@ -1737,8 +1737,8 @@ ipcMain.handle('answer:cancel', (event, requestId) => {
   if (!activeAnswer || activeAnswer.id !== requestId) return { ok: false, ...answerState() };
   activeAnswer.cancel(); return { ok: true };
 });
-ipcMain.on('mic:pcm', (event, arrayBuffer) => { if (state.capturing && event.sender === win?.webContents) routeAudio('you', arrayBuffer); });
-ipcMain.on('system:pcm', (event, arrayBuffer) => { if (state.capturing && event.sender === win?.webContents) routeAudio('them', arrayBuffer); });
+ipcMain.on('mic:pcm', (event, arrayBuffer) => { if (state.capturing && win && !win.isDestroyed() && event.sender === win.webContents) routeAudio('you', arrayBuffer); });
+ipcMain.on('system:pcm', (event, arrayBuffer) => { if (state.capturing && win && !win.isDestroyed() && event.sender === win.webContents) routeAudio('them', arrayBuffer); });
 ipcMain.on('mouse:ignore', (event, v) => {
   if (win && !win.isDestroyed() && event.sender === win.webContents && !(windowInteraction && v)) win.setIgnoreMouseEvents(!!v, { forward: true });
 });

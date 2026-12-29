@@ -26,11 +26,13 @@ jobs:
       - name: Run Windows interaction tests with synthetic inputs
         shell: pwsh
         run: |
+          $failed = @()
           foreach ($test in 'shortcuts','audio-context','answer-format','response-context','chat-sidebar','model-picker') {
             Write-Host "Testing $test"
             node_modules/.bin/electron.cmd "scripts/smoke-$test.cjs"
-            if ($LASTEXITCODE -ne 0) { throw "Failed Windows interaction test: $test" }
+            if ($LASTEXITCODE -ne 0) { $failed += $test }
           }
+          if ($failed.Count) { throw "Failed Windows interaction tests: $failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64

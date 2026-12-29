@@ -86,6 +86,13 @@
   #action-row .act { min-width: 30px; height: 28px; justify-content: center; padding: 4px 6px; }
   #action-row .act > span:not(.ic), #action-row .sep { display: none; }
 }
+/* A long status (for example, a remote desktop notice) can arrive at the
+   same time as live captions. Keep both readable in a short chat window. */
+#cue-status { max-height: 25cqh; overflow-y: auto; overflow-wrap: anywhere; }
+@container chat-pane (max-height: 300px) {
+  #cue-status, .interim-transcript { margin-block: 3px 0; padding-block: 4px; max-height: calc(2lh + 10px); }
+  #cue-status { max-height: calc(1lh + 10px); }
+}
 @container chat-pane (max-height: 220px) {
   #composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 7px 9px; gap: 7px; margin-top: 5px; }
   #message-edit-banner { grid-column: 1 / -1; }
@@ -95,6 +102,8 @@
   #composer-bottom .history-btn > span:not(.ic) { display: none; }
   #placeholder .placeholder-shortcuts { display: none; }
   #input { max-height: 48px; }
+  #panel-main:has(#cue-status.show):has(.interim-transcript.show) #input { max-height: 24px; }
+  #answer-feed { min-height: min(40px, 20cqh); }
   #composer.stt-ready { margin-bottom: 0; }
   #composer.stt-ready::after { display: none; }
 }
