@@ -46,6 +46,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # This clean checkout does not run the builder's beforePack hook.
+      - name: Prepare the same local PDF worker and renderer assets used in the app
+        run: npm run build:answers
       - name: Run Windows interaction tests with synthetic inputs
         shell: pwsh
         run: |
