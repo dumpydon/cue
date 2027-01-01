@@ -39,7 +39,8 @@ $process = Start-Process -FilePath $uninstall.FullName -ArgumentList '/S /curren
 if ($process.ExitCode -ne 0 -or (Test-Path "$installed/cue.exe")) { throw 'Uninstall failed.' }
 Write-Host 'PASS: x64 ZIP, per-user installer, matching executables and uninstaller.'
 Get-AuthenticodeSignature -FilePath $setup | Select-Object Status, StatusMessage
-$setup, $zip | ForEach-Object {
+$checksums = $setup, $zip | ForEach-Object {
     $hash = (Get-FileHash -Algorithm SHA256 -Path $_).Hash.ToLowerInvariant()
     "$hash  $(Split-Path -Leaf $_)"
-} | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+}
+[IO.File]::WriteAllText((Join-Path $PWD 'dist/SHA256SUMS.txt'), ($checksums -join "`n") + "`n")

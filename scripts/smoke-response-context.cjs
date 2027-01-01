@@ -69,9 +69,9 @@ async function until(check, label) { for (let i = 0; i < 250; i++) { if (await c
 const deadline = setTimeout(() => fail(Error('Response context smoke timed out')), 45000);
 function fail(error) { clearTimeout(deadline); console.error(error); app.exit(1); }
 process.on('unhandledRejection', fail); process.on('uncaughtException', fail);
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created', (_, win) => {
-  win.hide(); win.show = () => {}; win.showInactive = () => {}; win.focus = () => {};
-  win.webContents.setBackgroundThrottling(false);
+  prepareRenderWindow(win);
   win.webContents.once('did-finish-load', async () => {
     if (!win.webContents.getURL().endsWith('/renderer/index.html')) return;
     const wc = win.webContents, js = code => wc.executeJavaScript(code, true);
@@ -209,6 +209,7 @@ app.on('browser-window-created', (_, win) => {
       assert.doesNotMatch(request.turns.at(-1).text, /Keep this question for later/);
       assert.equal(await draftText(), 'Keep this question for later.');
       await draft('');
+      await scrollToLast(); // Trigger the lazy transcript preview even on short displays.
       await until(() => js(`document.querySelector('${last} .answer-input-preview')?.textContent.includes('Them · What is LLM fine-tuning?')`), 'voice reply previews the other speaker’s question');
       await click(`${last} summary`);
       await until(() => js(`document.querySelector('${last} .answer-input-transcript')?.textContent.includes('Could we discuss adapting a pretrained model?')`), 'expanded voice context includes both speakers');
@@ -514,6 +515,16 @@ app.on('browser-window-created', (_, win) => {
       await draft('Follow up as text.');
       request = await submit(enter, 'follow up after attachment');
       assert.ok(!request.attachmentImages?.length && !request.imageDataUrl);
+      // Generate a one-page document from this synthetic profile. Exercise
+      // PDF.js and its packaged worker, including the local page selection.
+      const pdf = path.join(profile, 'notes.pdf');
+      fs.writeFileSync(pdf, await wc.printToPDF({ pageRanges: '1', printBackground: true }));
+      await pick(pdf);
+      await until(() => js('!!document.querySelector(".attachment-status.ready")'), 'prepare a real PDF');
+      assert.match(await js('document.querySelector(".attachment-document-info").textContent'), /^p\. 1/);
+      await js('document.querySelector(".attachment-pages input").value="2"; document.querySelector(".attachment-pages input").dispatchEvent(new Event("input"))');
+      await until(() => js('document.querySelector(".attachment-status").textContent.includes("between 1 and 1")'), 'reject out of range PDF pages');
+      await click('.attachment-remove');
       const oversized = path.join(profile, 'large.pdf');
       fs.writeFileSync(oversized, ''); fs.truncateSync(oversized, 15000001);
       await pick(oversized);

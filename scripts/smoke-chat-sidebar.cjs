@@ -29,9 +29,11 @@ async function until(check,label){for(let i=0;i<300;i++){if(await check())return
 const deadline=setTimeout(()=>fail(Error('Sidebar test deadline')),90000);
 function fail(error){clearTimeout(deadline);console.error(error);app.exit(1);}
 process.on('uncaughtException',fail);process.on('unhandledRejection',fail);
-process.on('exit',()=>fs.rmSync(profile,{recursive:true,force:true}));
+// Chromium still holds its cache handles during the exit callback on Windows.
+if (process.platform !== 'win32') process.on('exit',()=>fs.rmSync(profile,{recursive:true,force:true}));
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created',(_,win)=>{
- win.hide();win.show=()=>{};win.showInactive=()=>{};win.focus=()=>{};win.webContents.setBackgroundThrottling(false);
+ prepareRenderWindow(win);
  win.webContents.once('did-finish-load',async()=>{
   if(!win.webContents.getURL().endsWith('/renderer/index.html'))return;
   const wc=win.webContents,js=code=>wc.executeJavaScript(code,true),click=selector=>js(`document.querySelector(${JSON.stringify(selector)}).click()`);

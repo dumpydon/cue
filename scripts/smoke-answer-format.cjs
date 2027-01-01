@@ -24,9 +24,9 @@ const code = 'class Solution:\n    def findMaxAverage(self, nums: list[int], k: 
 const answer = '# Maximum Average Subarray I\n\n## Approach\nUse a sliding window. Each step costs \\(O(1)\\).\n\n' +
   '```python\n' + code + '```\n\n## Complexity\nTime \\(O(n)\\), space \\(O(1)\\).\n\n\\[\n\\text{average} = \\frac{1}{k} \\sum_{i=l}^{l+k-1} a_i\n\\]\n\n' +
   '| Algorithm | Time | Space |\n| --- | --- | --- |\n| Sliding window | $O(n)$ | $O(1)$ |\n';
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created', (_event, win) => {
-  win.hide(); win.showInactive = () => {}; win.show = () => {}; win.focus = () => {};
-  win.webContents.setBackgroundThrottling(false);
+  prepareRenderWindow(win);
   win.webContents.once('did-finish-load', async () => {
     if (!win.webContents.getURL().endsWith('/renderer/index.html')) return;
     const wc = win.webContents, js = source => wc.executeJavaScript(source, true);
