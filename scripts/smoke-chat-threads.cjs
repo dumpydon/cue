@@ -11,7 +11,7 @@ if (!process.versions.electron) {
       const run = spawnSync(require('electron'), [__filename], { env: { ...process.env, CUE_CHAT_SMOKE_PROFILE: profile, CUE_CHAT_SMOKE_PHASE: phase }, stdio: 'inherit', timeout: 120000 });
       if (run.status !== 0) { result = run.status || 1; break; }
     }
-  } finally { fs.rmSync(profile, { recursive: true, force: true }); }
+  } finally { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
   process.exit(result);
 }
 const { app, desktopCapturer, globalShortcut, ipcMain, screen, session, systemPreferences } = require('electron');
@@ -41,8 +41,9 @@ async function until(check,label) {for(let i=0;i<300;i++){if(await check())retur
 const deadline=setTimeout(()=>fail(Error('Chat integration suite timed out')),100000);
 function fail(error){clearTimeout(deadline);console.error(error);app.exit(1);}
 process.on('uncaughtException',fail);process.on('unhandledRejection',fail);
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created',(_,win)=>{
- win.hide();win.show=()=>{};win.showInactive=()=>{};win.focus=()=>{};win.webContents.setBackgroundThrottling(false);
+ prepareRenderWindow(win);
  win.webContents.once('did-finish-load',async()=>{
   if(!win.webContents.getURL().endsWith('/renderer/index.html'))return;
   const wc=win.webContents, js=source=>wc.executeJavaScript(source,true);

@@ -34,9 +34,9 @@ async function until(predicate, label) { for (let i = 0; i < 180; i++) { if (awa
 const timeout = setTimeout(() => fail(new Error('Meeting modes smoke timeout')), 45000);
 function fail(error) { clearTimeout(timeout); console.error(error); app.exit(1); }
 process.on('uncaughtException', fail); process.on('unhandledRejection', fail);
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created', (_event, win) => {
-  win.hide(); win.showInactive = () => {}; win.show = () => {}; win.focus = () => {};
-  win.webContents.setBackgroundThrottling(false);
+  prepareRenderWindow(win);
   win.webContents.once('did-finish-load', async () => {
     if (!win.webContents.getURL().endsWith('/renderer/index.html')) return;
     try {
@@ -165,7 +165,7 @@ app.on('browser-window-created', (_event, win) => {
       for (const key of ['dialog','done','active']) assert.ok(metrics[key].top >= 0 && metrics[key].bottom <= metrics.height, JSON.stringify(metrics));
       assert.ok(metrics.context.right <= metrics.dialog.right);
       await screenshot('modes-minimum-window');
-      const bounds = win.getBounds(); wc.emit('before-input-event', { preventDefault() {} }, { type:'keyDown',key:'-',meta:true }); await pause(80);
+      const bounds = win.getBounds(); wc.emit('before-input-event', { preventDefault() {} }, { type:'keyDown',key:'-',[process.platform === 'darwin' ? 'meta' : 'control']:true }); await pause(80);
       assert.deepEqual(win.getBounds(), bounds, 'zoom does not resize the modes window');
       await click('#modes-done');
       const persisted = read(); assert.equal(persisted.activeId, 'system-design'); assert.equal(persisted.items.find(mode => mode.id === 'interview').files.length, 2);

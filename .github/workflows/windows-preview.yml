@@ -23,16 +23,6 @@ jobs:
         run: npm run dist:win
       - name: Install, launch, reopen and uninstall in a clean profile
         run: ./scripts/check-windows-build.ps1
-      - name: Run Windows interaction tests with synthetic inputs
-        shell: pwsh
-        run: |
-          $failed = @()
-          foreach ($test in 'shortcuts','audio-context','answer-format','response-context','chat-sidebar','model-picker') {
-            Write-Host "Testing $test"
-            node_modules/.bin/electron.cmd "scripts/smoke-$test.cjs"
-            if ($LASTEXITCODE -ne 0) { $failed += $test }
-          }
-          if ($failed.Count) { throw "Failed Windows interaction tests: $failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -44,9 +34,35 @@ jobs:
             dist/cue-*-windows-x64.zip
             dist/SHA256SUMS.txt
 
+  interactions:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Windows interaction tests with synthetic inputs
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($test in 'shortcuts','audio-context','answer-format','response-context','chat-sidebar','model-picker',
+                             'appearance','meeting-modes','user-messages','answer-reliability') {
+            Write-Host "Testing $test"
+            node_modules/.bin/electron.cmd "scripts/smoke-$test.cjs"
+            if ($LASTEXITCODE -ne 0) { $failed += $test }
+          }
+          node scripts/smoke-chat-threads.cjs
+          if ($LASTEXITCODE -ne 0) { $failed += 'chat-threads' }
+          if ($failed.Count) { throw "Failed Windows interaction tests: $failed" }
+
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'dumpydon/cue'
-    needs: build
+    needs: [build, interactions]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,7 +89,7 @@ jobs:
 
           Enter sends your question and attachments. Alt + Shift + Enter adds a screenshot. Ctrl + Enter inserts a line break. Meeting audio is opt-in. Windows uses the standard keyboard focus and file picker. The macOS-only ghost button, all-desktops switch and Spotlight controls are absent.
 
-          [Install guide](https://cue.dumpydon.workers.dev/install/) · [Source revision](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) · [Mac downloads](https://cue.dumpydon.workers.dev/install/#mac)
+          [Install guide](https://cue.dumpydon.workers.dev/install/#windows) · [Windows feature comparison](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/windows.md) · [Source revision](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) · [Mac downloads](https://cue.dumpydon.workers.dev/install/#mac)
           EOF
           gh release create "$TAG" "$prefix-setup.exe" "$prefix.zip" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \

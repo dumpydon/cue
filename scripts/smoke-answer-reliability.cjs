@@ -38,8 +38,9 @@ async function until(check,label){for(let i=0;i<350;i++){if(await check())return
 const deadline=setTimeout(()=>fail(Error('Answer reliability suite timed out')),60000);
 function fail(error){clearTimeout(deadline);console.error(error);app.exit(1);}
 process.on('uncaughtException',fail);process.on('unhandledRejection',fail);
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created',(_,win)=>{
- win.hide();win.show=()=>{};win.showInactive=()=>{};win.focus=()=>{};win.webContents.setBackgroundThrottling(false);
+ prepareRenderWindow(win);
  win.webContents.once('did-finish-load',async()=>{
   if(!win.webContents.getURL().endsWith('/renderer/index.html'))return;
   const wc=win.webContents,js=code=>wc.executeJavaScript(code,true);

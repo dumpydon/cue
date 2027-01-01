@@ -49,9 +49,9 @@ const prompt = '    class Solution {\npublic:\n\tlong long maximizeSum(vector<in
   '        for (int i = 0; i < k; ++i) {\n            sum += gains[i];\n        }\n\n' +
   '        return sum;\n    }\n};\n\nWhat is the time complexity of this?  ';
 
+const prepareRenderWindow = require('./smoke-render-window.cjs');
 app.on('browser-window-created', (_event, win) => {
-  win.hide(); win.show = () => {}; win.showInactive = () => {}; win.focus = () => {};
-  win.webContents.setBackgroundThrottling(false);
+  prepareRenderWindow(win);
   win.webContents.once('did-finish-load', async () => {
     if (!win.webContents.getURL().endsWith('/renderer/index.html')) return;
     const wc = win.webContents, js = source => wc.executeJavaScript(source, true);
