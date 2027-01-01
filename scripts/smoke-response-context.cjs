@@ -66,7 +66,7 @@ const appLink = require('../vendor/app-link'), BaseServer = appLink.AppLinkServe
 appLink.AppLinkServer = class extends BaseServer { constructor(options) { super({ ...options, appId: options.appId + '.response-test-' + process.pid }); } };
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, label) { for (let i = 0; i < 250; i++) { if (await check()) return; await pause(20); } throw Error('Timed out: ' + label); }
-const deadline = setTimeout(() => fail(Error('Response context smoke timed out')), 45000);
+const deadline = setTimeout(() => fail(Error('Response context smoke timed out')), 90000);
 function fail(error) { clearTimeout(deadline); console.error(error); app.exit(1); }
 process.on('unhandledRejection', fail); process.on('uncaughtException', fail);
 const prepareRenderWindow = require('./smoke-render-window.cjs');
@@ -515,16 +515,43 @@ app.on('browser-window-created', (_, win) => {
       await draft('Follow up as text.');
       request = await submit(enter, 'follow up after attachment');
       assert.ok(!request.attachmentImages?.length && !request.imageDataUrl);
-      // Generate a one-page document from this synthetic profile. Exercise
-      // PDF.js and its packaged worker, including the local page selection.
+      // Print a fixed, illustrated page instead of the variable chat transcript.
+      // Verify the model input retains both the text and the illustration.
       const pdf = path.join(profile, 'notes.pdf');
-      fs.writeFileSync(pdf, await wc.printToPDF({ pageRanges: '1', printBackground: true }));
+      const sheet = new (require('electron').BrowserWindow)({
+        show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+      });
+      try {
+        const html = '<p>Quarterly orchard report</p><svg width="240" height="120"><path fill="green" d="M0 120L100 20L230 120Z"/></svg>';
+        await sheet.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+        fs.writeFileSync(pdf, await sheet.webContents.printToPDF({ printBackground: true }));
+      } finally { sheet.destroy(); }
+      const waitForPDF = async () => {
+        for (let attempt = 0; attempt < 300; attempt++) {
+          const state = await js(`(() => {
+            const status = document.querySelector('.attachment-status');
+            return { ready: status?.classList.contains('ready'), text: status?.textContent };
+          })()`);
+          if (state.ready) return;
+          if (state.text && !/^(Preparing|Reading page)/.test(state.text)) throw Error('PDF preparation: ' + state.text);
+          await pause(50);
+        }
+        throw Error('Timed out preparing ' + fs.statSync(pdf).size + ' byte PDF');
+      };
+      const editPage = value => js(`document.querySelector(".attachment-pages input").value="${value}"; document.querySelector(".attachment-pages input").dispatchEvent(new Event("input"))`);
       await pick(pdf);
-      await until(() => js('!!document.querySelector(".attachment-status.ready")'), 'prepare a real PDF');
+      await waitForPDF();
       assert.match(await js('document.querySelector(".attachment-document-info").textContent'), /^p\. 1/);
-      await js('document.querySelector(".attachment-pages input").value="2"; document.querySelector(".attachment-pages input").dispatchEvent(new Event("input"))');
+      await editPage(2);
       await until(() => js('document.querySelector(".attachment-status").textContent.includes("between 1 and 1")'), 'reject out of range PDF pages');
-      await click('.attachment-remove');
+      await editPage(1);
+      await waitForPDF();
+      await draft('Describe the attached page.');
+      request = await submit(enter, 'illustrated PDF');
+      assert.match(request.turns.at(-1).text, /Quarterly orchard report/);
+      assert.equal(request.attachmentImages.length, 1);
+      assert.equal(captures, beforeAttachment);
+      await until(() => js('document.querySelector("#attachment-preview").hidden'), 'clear sent PDF');
       const oversized = path.join(profile, 'large.pdf');
       fs.writeFileSync(oversized, ''); fs.truncateSync(oversized, 15000001);
       await pick(oversized);
@@ -542,7 +569,7 @@ app.on('browser-window-created', (_, win) => {
       await until(async () => !await visibleNotice(), 'notice fades and stops intercepting input');
       assert.equal(await draftText(), 'Keep focus in this draft.');
       clearTimeout(deadline);
-      console.log('PASS: text-only Enter and Send, opt-in screenshots via Option/Alt+Shift+Enter, draft-safe Shift+Enter, Command/Ctrl+Enter newline, IME handling, capped screenshots, provider/archive/clipboard parity, History, bounded recall, and stale stream protection.');
+      console.log('PASS: text-only Enter and Send, opt-in screenshots via Option/Alt+Shift+Enter, draft-safe Shift+Enter, Command/Ctrl+Enter newline, IME handling, illustrated PDFs, capped screenshots, provider/archive/clipboard parity, History, bounded recall, and stale stream protection.');
       app.quit();
     } catch (error) { fail(error); }
   });

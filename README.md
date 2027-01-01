@@ -4,7 +4,7 @@ Cue is a floating desktop assistant for questions about your screen or a convers
 In a design review, for example, you can ask what constraint the other person just raised, look at the code together, then turn the discussion into a list of decisions.
 You choose what Cue can see and which AI provider to use.
 
-**[Download for Mac](https://cue.dumpydon.workers.dev/install/)** · [Try the interactive desktop demo](https://cue.dumpydon.workers.dev/#product-demo) · [Run from source](#run-from-source)
+**[Windows downloads](https://cue.dumpydon.workers.dev/install/#windows)** · **[Mac downloads](https://cue.dumpydon.workers.dev/install/#mac)** · [Try the interactive desktop demo](https://cue.dumpydon.workers.dev/#product-demo) · [Run from source](#run-from-source)
 
 ## Cue launch film · 38 seconds
 
@@ -17,6 +17,14 @@ The interactive demo above the film on the website lets you move Cue over a samp
 
 ## Install and start
 
+### Windows x64
+
+Choose the [Windows setup EXE](https://cue.dumpydon.workers.dev/get/windows/x64) for a Start menu shortcut or [download the Windows ZIP](https://cue.dumpydon.workers.dev/get/windows/x64/zip) and use **Extract All**. Keep the extracted folder together and open **cue.exe**. GitHub’s **Code → Download ZIP** gives you the source code.
+
+This is an **unsigned developer preview** for Intel and AMD x64 PCs. There is no native Arm64 or 32-bit build. Check the [release files and SHA-256 sums](https://github.com/dumpydon/cue/releases/tag/v0.4.18-windows-preview.1) and follow your device’s security policy. Windows may warn about an unknown publisher. [Windows setup and feature comparison](docs/windows.md).
+
+### macOS
+
 **Mac download.** Choose the Apple silicon or Intel ZIP in the [installation guide](https://cue.dumpydon.workers.dev/install/), unzip it, and move **cue.app** to **Applications**.
 The guide lists the checksum for each archive. [Read the 0.4.18 release notes](docs/checkpoints/0.4.18.md).
 The [v0.4.18 developer preview](https://github.com/dumpydon/cue/releases/tag/v0.4.18-preview.1) uses a local development certificate. Apple hasn’t signed or notarized this preview.
@@ -27,12 +35,16 @@ Keep a single copy in Applications so that macOS permissions apply to the copy y
 Your settings and saved meetings are kept separately from the app bundle.
 The [release manifest](https://cue.dumpydon.workers.dev/release.json) identifies the source revision for the download.
 
-**Windows and Linux.** The published downloads above are for Mac. On Windows or Linux, [run Cue from source](#run-from-source).
+### Linux
+
+[Run Cue from source](#run-from-source).
+
+### First session
 If you use a local speech model, the app and the model are separate downloads.
 
 1. **Connect your chat provider.** Open **Settings → API Keys**, enter your provider credentials, and choose a model. Type a question first to verify the connection before adding audio or screen capture. No Cue account is required. API usage is billed by your provider; a consumer chat subscription does not necessarily include API credit.
 2. **Choose whether to transcribe.** Under **Settings → Audio**, select a cloud speech provider or **Local** to use whisper.cpp. For local speech, download or import a model from the same tab. A smaller model is a useful first test. Your chat provider and speech provider can be different.
-3. **Allow only the inputs you need.** Typed chat works without capture permissions. Allow Microphone for your voice and Screen Recording on macOS for screen context. To include the other side of a Mac call, enable **Meeting audio**; system-audio capture requires macOS 14.4 or later. Restart Cue if macOS asks after a permission change.
+3. **Allow only the inputs you need.** Typed chat works without capture permissions. For voice, allow desktop apps to use the microphone on Windows or grant Microphone access on Mac. To include sound from other apps, enable **Settings → Audio → Meeting audio**. Mac users also need Screen Recording access for screenshots and macOS 14.4 or later for meeting audio.
 4. **Try a short session.** Select **Start session**, speak a sentence, and check **Transcription history**. The **You** meter tracks your microphone; **Call** tracks system audio, which appears as **Them** in the transcript. Select **End session** to stop new capture and let the last buffered words finish.
 
 ## Use Cue
@@ -54,7 +66,7 @@ Cue can draft a reply; a draft is not a record of something you actually said.
 
 ![The neutral dark Cue chat workspace showing a sample discussion about running a beta with five teams.](docs/media/workspace-preview.webp)
 
-The Mac preview includes the updated workspace. Use the sun and moon button to switch between six themes or change text size. [More workspace views](docs/media/README.md).
+Both desktop previews include the updated workspace. Use the sun and moon button to switch between six themes or change text size. [More workspace views](docs/media/README.md).
 
 </details>
 
@@ -63,6 +75,10 @@ The Mac preview includes the updated workspace. Use the sun and moon button to s
 Choose files up to **15 MB each**. Open an image preview to inspect it, or use **×** to remove it. For a long PDF, enter a page range such as `2–4`. Cue extracts text locally and renders scanned or illustrated pages as images. A selection can include up to 40 pages per PDF, subject to a combined limit of six attached images and 96,000 characters per message.
 
 **Settings → Attachments** controls the image quality for screenshots, uploads, and rendered pages. **Balanced** is the default. Choose **Economy** for smaller images or **High detail** for fine print. The displayed sizes describe file data. Provider cost depends on the model and the input and output it processes.
+
+### Use the overlay on Windows
+
+Click the text box to type. The **+** button opens the Windows file picker. Use **Alt + Tab** or the taskbar to switch back to Cue. Standard Windows focus applies. Mac-specific controls for Uncanny Presence, Spotlight, and all-desktops mode are unavailable.
 
 ### Work with other Mac apps
 
@@ -143,14 +159,14 @@ For a distributable build, use `npm run dist:mac`, `npm run dist:win`, or `npm r
 
 If you want **local transcription in a source build**, run `npm run prepare:whisper` and then `npm run verify:whisper-runtime`.
 On Mac, preparing the runtime needs CMake and the Xcode command-line tools.
-The packaged Mac preview already includes that runtime; select a speech model under **Settings → Audio** rather than rebuilding the app.
+The packaged Windows and Mac previews include the runtime. Add a speech model in **Settings → Audio**.
 
 ### Troubleshooting
 
 | Symptom | First check |
 | --- | --- |
 | Audio meters move, but no text appears | The meters measure sound, not recognition. Check the transcription status, selected speech provider, credentials, or local model. [Audio indicators](docs/audio-activity.md) |
-| Only your voice appears | Confirm that the meeting app is producing audio. On Mac, check **Meeting audio**, Screen Recording permission, and macOS 14.4+. [Mac capture permissions](docs/macos-capture-permissions.md) |
+| Only your voice appears | Confirm that the meeting app is producing audio. Check **Meeting audio** and the PC’s default output device. On Mac also check Screen Recording permission and macOS 14.4+. [Mac capture permissions](docs/macos-capture-permissions.md) |
 | Chat works, but another action fails | Check the API key, model, and credit for that action. A key that supports text chat may not support images or speech. |
 | Source startup fails with a `getPath` error | If the shell sets `ELECTRON_RUN_AS_NODE`, clear it and restart: `unset ELECTRON_RUN_AS_NODE` in a Mac/Linux shell or `Remove-Item Env:\ELECTRON_RUN_AS_NODE` in PowerShell. |
 
